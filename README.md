@@ -1,36 +1,80 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kyro Web App
 
-## Getting Started
+Next.js frontend for Kyro. Uses Supabase for authentication only; all app data flows through the Express backend API.
 
-First, run the development server:
+Default URL: [http://localhost:3000](http://localhost:3000)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Scripts
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Development server (Turbopack) |
+| `npm run build` | Production build |
+| `npm start` | Production server |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Pages
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Route | File | Description |
+|-------|------|-------------|
+| `/` | `app/page.tsx` | Landing + demo chat |
+| `/login`, `/signup` | `app/login`, `app/signup` | Auth |
+| `/onboarding` | `app/onboarding` | First-run profile setup |
+| `/today` | `app/today/page.tsx` | Today tabs: chat, brain dump, journal |
+| `/calendar` | `app/calendar/page.tsx` | Week calendar + Google sync |
+| `/goals` | `app/goals/page.tsx` | Goals and milestones |
+| `/tasks` | `app/tasks/page.tsx` | Task list |
+| `/me` | `app/me/page.tsx` | Profile overview |
+| `/settings` | `app/settings/page.tsx` | Timezone, planning, billing, integrations |
+| `/pricing` | `app/pricing/page.tsx` | Public pricing |
 
-## Learn More
+Auth middleware: [`middleware.ts`](middleware.ts) → [`lib/supabase/middleware.ts`](lib/supabase/middleware.ts)
 
-To learn more about Next.js, take a look at the following resources:
+## API client
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+All backend calls go through [`lib/api/client.ts`](lib/api/client.ts):
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Read Supabase session from browser
+2. Attach `Authorization: Bearer <access_token>`
+3. `fetch` to `NEXT_PUBLIC_BACKEND_API_URL` (default `http://localhost:4000`)
 
-## Deploy on Vercel
+Feature wrappers in [`lib/api/`](lib/api/): `today.ts`, `today-chat.ts`, `journal.ts`, `billing.ts`, `calendar.ts`, etc.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Key components
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Feature | Components |
+|---------|------------|
+| Today chat | `components/app/today-chat.tsx`, `today-tabs.tsx` |
+| Journal | `components/app/journal-tab.tsx` |
+| Calendar | `components/app/calendar-view.tsx`, `google-calendar-card.tsx` |
+| Settings | `components/app/settings-view.tsx` |
+| Billing | `components/billing/pro-checkout-button.tsx`, `lib/billing/use-billing-checkout.ts` |
+| Shell | `components/app/app-shell.tsx` |
+
+## Environment variables
+
+| Variable | Description |
+|----------|-------------|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Anon/publishable key |
+| `NEXT_PUBLIC_BACKEND_API_URL` | Backend API base (e.g. `http://localhost:4000`) |
+| `BACKEND_API_URL` | Server-side backend URL if used |
+
+Secrets (API keys, service role) belong in **Backend/.env only**, not here.
+
+Paddle checkout uses the client token returned from `POST /api/billing/checkout` — not a frontend env var for the secret.
+
+## Local storage conventions
+
+Today page caches per local date:
+
+- `kyro-today-chat:YYYY-MM-DD`
+- `kyro-today-sub:YYYY-MM-DD`
+
+See [docs/flows/today-and-planning.md](../docs/flows/today-and-planning.md).
+
+## Project docs
+
+- [Root README](../../README.md)
+- [Architecture](../../docs/architecture.md)
+- [Flow docs](../../docs/flows/)
+- [Backend README](../../Backend/README.md) — env vars and API details
