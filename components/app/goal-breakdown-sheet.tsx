@@ -1,0 +1,236 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { ApiError } from "@/lib/api/client";
+import { decomposeGoal } from "@/lib/api/goals";
+import { triggerPlan } from "@/lib/api/plan";
+import type { Goal } from "@/lib/api/types";
+import {
+  toDatetimeLocalValue,
+  toIsoFromDatetimeLocal,
+} from "@/lib/dates";
+
+const WEEKLY_OPTIONS = [
+  { value: "~2h/week", label: "~2h/week" },
+  { value: "~5h/week", label: "~5h/week" },
+  { value: "~10h+/week", label: "~10h+/week" },
+];
+
+type Step = "questions" | "result";
+
+type GoalBreakdownSheetProps = {
+  goal: Goal | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onComplete: () => void;
+};
+
+export function GoalBreakdownSheet({
+  goal,
+  open,
+  onOpenChange,
+  onComplete,
+}: GoalBreakdownSheetProps) {
+  const [step, setStep] = useState<Step>("questions");
+  const [targetDate, setTargetDate] = useState("");
+  const [weeklyHours, setWeeklyHours] = useState("~5h/week");
+  const [obstacle, setObstacle] = useState("");
+  const [notes, setNotes] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [milestonesCreated, setMilestonesCreated] = useState(0);
+  const [tasksCreated, setTasksCreated] = useState(0);
+
+  useEffect(() => {
+    if (!goal || !open) return;
+    setStep("questions");
+    setTargetDate(toDatetimeLocalValue(goal.target_date));
+    setWeeklyHours("~5h/week");
+    setObstacle("");
+    setNotes("");
+    setError(null);
+    setMilestonesCreated(0);
+    setTasksCreated(0);
+  }, [goal, open]);
+
+  async function submitBreakdown() {
+    if (!goal || loading) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await decomposeGoal(goal.id, {
+        target_date: toIsoFromDatetimeLocal(targetDate),
+        weekly_hours: weeklyHours,
+        obstacle: obstacle.trim() || null,
+        notes: notes.trim() || null,
+      });
+      setMilestonesCreated(res.milestones_created);
+      setTasksCreated(res.tasks_created);
+      setStep("result");
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Kyro could not build a roadmap.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function planWeek() {
+    if (!goal || loading) return;
+    setLoading(true);
+    setError(null);
+    try {
+      await triggerPlan("user_request", undefined, goal.id);
+      onComplete();
+      onOpenChange(false);
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not plan your week. Try from Today.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function close() {
+    if (step === "result") onComplete();
+    onOpenChange(false);
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={(v) => (v ? onOpenChange(true) : close())}>
+      <SheetContent
+        side="right"
+        className="kyro-goal-surface goal-breakdown-sheet"
+      >
+        <SheetHeader className="goal-sheet-header shrink-0">
+          <SheetTitle>
+            {step === "result" ? "Roadmap ready" : "Break down your goal"}
+          </SheetTitle>
+          <SheetDescription>{goal?.title}</SheetDescription>
+        </SheetHeader>
+
+        <div className="goal-sheet-body">
+          {step === "questions" && (
+            <div className="goal-breakdown-body">
+            <label className="goal-datetime-label">
+              Target date (optional)
+              <input
+                type="datetime-local"
+                className="goal-datetime-input"
+                value={targetDate}
+                onChange={(e) => setTargetDate(e.target.value)}
+              />
+            </label>
+
+            <div className="goal-breakdown-field">
+              <div className="goal-field-label">Time you can give this</div>
+              <div className="goal-area-chips">
+                {WEEKLY_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`goal-area-chip${
+                      weeklyHours === opt.value ? " selected" : ""
+                    }`}
+                    onClick={() => setWeeklyHours(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="goal-breakdown-field">
+              <span className="goal-field-label">Biggest obstacle (optional)</span>
+              <input
+                className="goal-add-textarea goal-title-input"
+                value={obstacle}
+                onChange={(e) => setObstacle(e.target.value)}
+                placeholder="e.g. limited mornings, travel in two weeks…"
+              />
+            </label>
+
+            <label className="goal-breakdown-field">
+              <span className="goal-field-label">Anything else? (optional)</span>
+              <textarea
+                className="goal-add-textarea"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={3}
+                placeholder="Constraints, preferences, or context for Kyro…"
+              />
+            </label>
+            </div>
+          )}
+
+          {step === "result" && (
+            <div className="goal-breakdown-result">
+              <p>
+                Kyro created <strong>{milestonesCreated} milestones</strong> and{" "}
+                <strong>{tasksCreated} tasks</strong>. They&apos;re on your goal
+                card now.
+              </p>
+              <p className="goal-breakdown-result-sub">
+                Want Kyro to slot work into this week?
+              </p>
+            </div>
+          )}
+
+          {error && <div className="form-banner error">{error}</div>}
+        </div>
+
+        <SheetFooter className="goal-sheet-footer mt-auto shrink-0">
+          {step === "questions" ? (
+            <>
+              <button
+                type="button"
+                className="goal-add-cancel"
+                onClick={close}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="goal-add-save"
+                disabled={loading}
+                onClick={() => void submitBreakdown()}
+              >
+                {loading ? "Kyro is thinking…" : "Create roadmap"}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="goal-add-cancel"
+                onClick={close}
+              >
+                Not now
+              </button>
+              <button
+                type="button"
+                className="goal-add-save"
+                disabled={loading}
+                onClick={() => void planWeek()}
+              >
+                {loading ? "Planning…" : "Yes, plan my week"}
+              </button>
+            </>
+          )}
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+}

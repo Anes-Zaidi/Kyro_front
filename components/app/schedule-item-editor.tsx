@@ -1,0 +1,122 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import {
+  fromLocalDatetimeInput,
+  toLocalDatetimeInput,
+} from "@/lib/calendar-layout";
+import { patchScheduleItem } from "@/lib/api/schedule";
+import type { GoogleSyncStatus } from "@/lib/api/schedule";
+import type { ScheduleItem } from "@/lib/api/types";
+
+type ScheduleItemEditorProps = {
+  item: ScheduleItem | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSaved: (message?: string) => void;
+};
+
+function syncMessage(status: GoogleSyncStatus): string | undefined {
+  if (status === "ok") return "Saved and synced to Google Calendar.";
+  if (status === "skipped") return "Saved locally — connect Google to sync.";
+  return "Saved in Kyro, but Google Calendar sync failed.";
+}
+
+export function ScheduleItemEditor({
+  item,
+  open,
+  onOpenChange,
+  onSaved,
+}: ScheduleItemEditorProps) {
+  const [title, setTitle] = useState("");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!item) return;
+    setTitle(item.title);
+    setStart(toLocalDatetimeInput(item.start_at));
+    setEnd(toLocalDatetimeInput(item.end_at));
+    setError(null);
+  }, [item]);
+
+  async function handleSave() {
+    if (!item) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await patchScheduleItem(item.id, {
+        title: title.trim(),
+        start_at: fromLocalDatetimeInput(start),
+        end_at: fromLocalDatetimeInput(end),
+      });
+      onOpenChange(false);
+      onSaved(syncMessage(res.google_sync));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit plan block</DialogTitle>
+          <DialogDescription>
+            Changes sync to Google Calendar when connected.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-3 py-2">
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-[var(--ink-soft)]">Title</span>
+            <input
+              className="rounded-[var(--radius-input)] border border-[var(--line)] px-3 py-2 text-sm"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-[var(--ink-soft)]">Start</span>
+            <input
+              type="datetime-local"
+              className="rounded-[var(--radius-input)] border border-[var(--line)] px-3 py-2 text-sm"
+              value={start}
+              onChange={(e) => setStart(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-[var(--ink-soft)]">End</span>
+            <input
+              type="datetime-local"
+              className="rounded-[var(--radius-input)] border border-[var(--line)] px-3 py-2 text-sm"
+              value={end}
+              onChange={(e) => setEnd(e.target.value)}
+            />
+          </label>
+          {error && <p className="text-sm text-red-600">{error}</p>}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+            Cancel
+          </Button>
+          <Button onClick={() => void handleSave()} disabled={saving || !title.trim()}>
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

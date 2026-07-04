@@ -1,0 +1,400 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { getProfile, updateProfile } from "@/lib/api/profile";
+import { getBillingStatus } from "@/lib/api/billing";
+import { getIntegrationStatus } from "@/lib/api/integrations";
+import type { IntegrationStatus, PlanningMode, Profile } from "@/lib/api/types";
+import { PLANS, formatPrice } from "@/lib/pricing";
+import { createClient } from "@/lib/supabase/client";
+import { ProCheckoutButton } from "@/components/billing/pro-checkout-button";
+import { ManageSubscriptionButton } from "@/components/billing/manage-subscription-button";
+import { GoogleCalendarCard } from "./google-calendar-card";
+import { NotificationSettings } from "./notification-settings";
+import { SettingsToursSection } from "./settings-tours-section";
+import { TIMEZONES, browserTimezone } from "@/lib/timezones";
+
+const COMING_SOON: { provider: IntegrationStatus["provider"]; label: string }[] = [
+  { provider: "notion", label: "Notion" },
+  { provider: "todoist", label: "Todoist" },
+  { provider: "trello", label: "Trello" },
+];
+
+const SECTIONS = [
+  { id: "plan", label: "Plan" },
+  { id: "profile", label: "Profile" },
+  { id: "planning", label: "Planning" },
+  { id: "notifications", label: "Notifications" },
+  { id: "integrations", label: "Integrations" },
+  { id: "help", label: "Help" },
+  { id: "account", label: "Account" },
+];
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+type ProfileDraft = Pick<
+  Profile,
+  "first_name" | "last_name" | "timezone" | "planning_mode" | "weekly_plan_day"
+>;
+
+function profileDraftFrom(p: Profile | null): ProfileDraft {
+  return {
+    first_name: p?.first_name ?? "",
+    last_name: p?.last_name ?? "",
+    timezone: p?.timezone ?? browserTimezone(),
+    planning_mode: p?.planning_mode ?? "daily",
+    weekly_plan_day: p?.weekly_plan_day ?? 0,
+  };
+}
+
+function draftsEqual(a: ProfileDraft, b: ProfileDraft) {
+  return (
+    a.first_name === b.first_name &&
+    a.last_name === b.last_name &&
+    a.timezone === b.timezone &&
+    a.planning_mode === b.planning_mode &&
+    a.weekly_plan_day === b.weekly_plan_day
+  );
+}
+
+export function SettingsView() {
+  const params = useSearchParams();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [savedDraft, setSavedDraft] = useState<ProfileDraft | null>(null);
+  const [draft, setDraft] = useState<ProfileDraft | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "planning">("idle");
+  const [integrations, setIntegrations] = useState<IntegrationStatus[]>([]);
+  const [banner, setBanner] = useState<string | null>(null);
+
+  const isDirty = useMemo(
+    () => savedDraft != null && draft != null && !draftsEqual(savedDraft, draft),
+    [savedDraft, draft],
+  );
+
+  useEffect(() => {
+    getProfile()
+      .then((res) => {
+        setProfile(res.profile);
+        const d = profileDraftFrom(res.profile);
+        setSavedDraft(d);
+        setDraft(d);
+      })
+      .catch(() => {
+        setProfile(null);
+        setSavedDraft(null);
+        setDraft(null);
+      })
+      .finally(() => setLoading(false));
+    getIntegrationStatus()
+      .then((res) => setIntegrations(res.providers))
+      .catch(() => setIntegrations([]));
+  }, []);
+
+  useEffect(() => {
+    if (params.get("connected") === "google_calendar") {
+      setBanner("Google Calendar connected.");
+    } else if (params.get("checkout") === "success") {
+      setBanner("Subscription updated. It may take a moment to reflect here.");
+      void getBillingStatus()
+        .then((status) => {
+          setProfile((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  subscription_tier: status.tier as Profile["subscription_tier"],
+                  subscription_status: status.status as Profile["subscription_status"],
+                  trial_ends_at: status.trialEndsAt,
+                  billing_interval: status.billingInterval as Profile["billing_interval"],
+                  billing_provider: status.provider,
+                }
+              : prev,
+          );
+        })
+        .catch(() => undefined);
+    } else if (params.get("error")) {
+      setBanner("Something went wrong connecting your account. Please retry.");
+    }
+  }, [params]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [isDirty]);
+
+  const handleTabClick = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+      if (!isDirty) return;
+      if (!window.confirm("You have unsaved changes. Leave without saving?")) {
+        e.preventDefault();
+      }
+    },
+    [isDirty],
+  );
+
+  async function handleSave() {
+    if (!draft || !draft.first_name.trim()) return;
+    const planningChanged =
+      savedDraft != null &&
+      (savedDraft.planning_mode !== draft.planning_mode ||
+        savedDraft.weekly_plan_day !== draft.weekly_plan_day);
+
+    setSaveState(planningChanged ? "planning" : "saving");
+    try {
+      const res = await updateProfile({
+        first_name: draft.first_name.trim(),
+        last_name: draft.last_name?.trim() || null,
+        timezone: draft.timezone || null,
+        planning_mode: draft.planning_mode,
+        weekly_plan_day:
+          draft.planning_mode === "weekly" ? draft.weekly_plan_day : null,
+      });
+      setProfile(res.profile);
+      const next = profileDraftFrom(res.profile);
+      setSavedDraft(next);
+      setDraft(next);
+      setSaveState("saved");
+      if (res.planningStarted) {
+        setBanner("Planning your schedule… This may take a moment.");
+      }
+      setTimeout(() => setSaveState("idle"), 2000);
+    } catch {
+      setSaveState("idle");
+      const res = await getProfile().catch(() => null);
+      if (res) {
+        setProfile(res.profile);
+        const d = profileDraftFrom(res.profile);
+        setSavedDraft(d);
+        setDraft(d);
+      }
+    }
+  }
+
+  async function signOut() {
+    if (isDirty && !window.confirm("You have unsaved changes. Sign out anyway?")) return;
+    await createClient().auth.signOut();
+    window.location.href = "/";
+  }
+
+  const comingSoonMap = new Map(integrations.map((i) => [i.provider, i]));
+  const isPro = profile?.subscription_tier === "pro";
+
+  return (
+    <div className="page-scroll">
+      <div className="page-inner">
+        <h1 className="page-title">Settings</h1>
+        <p className="page-caption">
+          Your account, notifications, and connected services.
+          {saveState === "saving" && <span className="me-save"> · Saving…</span>}
+          {saveState === "planning" && <span className="me-save"> · Planning…</span>}
+          {saveState === "saved" && <span className="me-save"> · Saved</span>}
+        </p>
+
+        {banner && <div className="settings-banner">{banner}</div>}
+
+        <nav className="settings-tabs">
+          {SECTIONS.map((s) => (
+            <a
+              key={s.id}
+              href={`#${s.id}`}
+              className="settings-tab"
+              onClick={(e) => handleTabClick(e, `#${s.id}`)}
+            >
+              {s.label}
+            </a>
+          ))}
+        </nav>
+
+        <section id="plan" className="settings-block">
+          <div className="settings-block-head">
+            <div className="settings-block-title">Your plan</div>
+            <div className="settings-block-caption">
+              {profile?.subscription_tier === "pro" ? "You’re on Kyro Pro" : "You’re on the Free plan"}
+            </div>
+          </div>
+          <div className="tour-replay-row">
+            <div>
+              <div className="tour-replay-label">
+                {profile?.subscription_tier === "pro" ? PLANS.pro.name : PLANS.free.name}
+              </div>
+              <div className="tour-replay-status">
+                {profile?.subscription_status === "trialing"
+                  ? "Trial active"
+                  : profile?.subscription_tier === "pro"
+                    ? `${formatPrice(PLANS.pro.monthlyPrice)}/month`
+                    : "No charge"}
+              </div>
+            </div>
+            {profile?.subscription_tier !== "pro" ? (
+              <ProCheckoutButton className="gcal-btn">Upgrade to Pro</ProCheckoutButton>
+            ) : profile?.billing_customer_id ? (
+              <ManageSubscriptionButton className="gcal-btn ghost" />
+            ) : (
+              <Link href="/pricing?upgrade=1" className="gcal-btn ghost">View plan</Link>
+            )}
+          </div>
+        </section>
+
+        <section id="profile" className="settings-block" data-tour="settings-profile">
+          <div className="settings-block-head">
+            <div className="settings-block-title">Profile</div>
+            <div className="settings-block-caption">Your name and timezone</div>
+          </div>
+          {loading || !draft ? (
+            <p className="context-empty">Loading…</p>
+          ) : (
+            <>
+              <div className="field-row">
+                <div className="field-label">First name</div>
+                <input
+                  className="settings-input"
+                  value={draft.first_name}
+                  onChange={(e) => setDraft((d) => d ? { ...d, first_name: e.target.value } : d)}
+                />
+              </div>
+              <div className="field-row">
+                <div className="field-label">Last name</div>
+                <input
+                  className="settings-input"
+                  value={draft.last_name ?? ""}
+                  onChange={(e) => setDraft((d) => d ? { ...d, last_name: e.target.value } : d)}
+                />
+              </div>
+              <div className="field-row">
+                <div className="field-label">Timezone</div>
+                <select
+                  className="settings-input"
+                  value={draft.timezone ?? browserTimezone()}
+                  onChange={(e) => setDraft((d) => d ? { ...d, timezone: e.target.value } : d)}
+                >
+                  {TIMEZONES.map((tz) => (
+                    <option key={tz.value} value={tz.value}>{tz.label}</option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
+        </section>
+
+        <section id="planning" className="settings-block">
+          <div className="settings-block-head">
+            <div className="settings-block-title">Planning</div>
+            <div className="settings-block-caption">
+              Kyro plans the night before (1 hour before bedtime). Weekly planning is Pro-only.
+            </div>
+          </div>
+          {loading || !draft ? (
+            <p className="context-empty">Loading…</p>
+          ) : (
+            <>
+              <div className="field-row">
+                <div className="field-label">Mode</div>
+                <select
+                  className="settings-input"
+                  value={draft.planning_mode ?? "daily"}
+                  onChange={(e) =>
+                    setDraft((d) =>
+                      d ? { ...d, planning_mode: e.target.value as PlanningMode } : d,
+                    )
+                  }
+                >
+                  <option value="daily">Daily — plan tomorrow each night</option>
+                  <option value="weekly" disabled={!isPro}>
+                    Weekly — plan 7 days on chosen night{!isPro ? " (Pro)" : ""}
+                  </option>
+                </select>
+              </div>
+              {draft.planning_mode === "weekly" && isPro && (
+                <div className="field-row">
+                  <div className="field-label">Weekly planning day</div>
+                  <select
+                    className="settings-input"
+                    value={draft.weekly_plan_day ?? 0}
+                    onChange={(e) =>
+                      setDraft((d) =>
+                        d ? { ...d, weekly_plan_day: Number(e.target.value) } : d,
+                      )
+                    }
+                  >
+                    {WEEKDAYS.map((label, i) => (
+                      <option key={label} value={i}>{label}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {!isPro && (
+                <p className="settings-block-caption" style={{ marginTop: 8 }}>
+                  <Link href="/pricing?upgrade=1">Upgrade to Pro</Link> for weekly planning.
+                </p>
+              )}
+            </>
+          )}
+        </section>
+
+        {!loading && draft && (
+          <div style={{ marginBottom: 24 }}>
+            <button
+              type="button"
+              className="gcal-btn"
+              disabled={!isDirty || saveState === "saving" || saveState === "planning"}
+              onClick={() => void handleSave()}
+            >
+              {saveState === "planning" ? "Planning…" : saveState === "saving" ? "Saving…" : "Save changes"}
+            </button>
+          </div>
+        )}
+
+        <div id="notifications" data-tour="settings-notifications">
+          <NotificationSettings />
+        </div>
+
+        <section id="integrations" className="settings-block" data-tour="settings-integrations">
+          <div className="settings-block-head">
+            <div className="settings-block-title">Integrations</div>
+            <div className="settings-block-caption">Connect the tools you already use</div>
+          </div>
+          <GoogleCalendarCard />
+          <div className="integration-grid" style={{ marginTop: 16 }}>
+            {COMING_SOON.map((integ) => {
+              const status = comingSoonMap.get(integ.provider);
+              const available = status?.available ?? false;
+              return (
+                <div key={integ.provider} className="integration-card">
+                  <div className="integration-name">{integ.label}</div>
+                  <div className="integration-blurb">Coming soon</div>
+                  <button type="button" className="integration-connect" disabled={!available}>
+                    {available ? "Connect" : "Coming soon"}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <SettingsToursSection />
+
+        <section id="account" className="settings-block">
+          <div className="settings-block-head">
+            <div className="settings-block-title">Account</div>
+            <div className="settings-block-caption">Manage your session and data</div>
+          </div>
+          <button type="button" className="gcal-btn ghost" onClick={() => void signOut()}>Sign out</button>
+          <div className="settings-danger">
+            <div>
+              <div className="settings-danger-title">Delete account</div>
+              <div className="settings-block-caption">Permanently remove your data. This can&apos;t be undone.</div>
+            </div>
+            <button type="button" className="settings-danger-btn" disabled>Delete</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

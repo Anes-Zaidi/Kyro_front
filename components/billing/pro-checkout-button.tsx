@@ -1,0 +1,63 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import { useBillingCheckout } from "@/lib/billing/use-billing-checkout";
+import type { BillingInterval } from "@/lib/api/billing";
+
+type ProCheckoutButtonProps = {
+  interval?: BillingInterval;
+  className?: string;
+  children: React.ReactNode;
+  signupHref?: string;
+};
+
+export function ProCheckoutButton({
+  interval = "monthly",
+  className,
+  children,
+  signupHref = "/signup?plan=pro",
+}: ProCheckoutButtonProps) {
+  const { startCheckout, loading, error } = useBillingCheckout();
+  const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    createClient()
+      .auth.getSession()
+      .then(({ data }) => setLoggedIn(!!data.session))
+      .catch(() => setLoggedIn(false));
+  }, []);
+
+  if (loggedIn === null) {
+    return (
+      <span className={className} aria-busy="true">
+        {children}
+      </span>
+    );
+  }
+
+  if (!loggedIn) {
+    return (
+      <Link href={signupHref} className={className}>
+        {children}
+      </Link>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <button
+        type="button"
+        className={className}
+        disabled={loading}
+        onClick={() => void startCheckout(interval)}
+      >
+        {loading ? "Opening checkout…" : children}
+      </button>
+      {error && (
+        <span className="text-xs text-red-600">{error}</span>
+      )}
+    </div>
+  );
+}
