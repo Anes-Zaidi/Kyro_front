@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useBillingCheckout } from "@/lib/billing/use-billing-checkout";
+import { SandboxBadge } from "@/components/billing/sandbox-badge";
 import type { BillingInterval } from "@/lib/api/billing";
 
 type ProCheckoutButtonProps = {
@@ -47,14 +48,17 @@ export function ProCheckoutButton({
 
   return (
     <div className="flex flex-col gap-1">
-      <button
-        type="button"
-        className={className}
-        disabled={loading}
-        onClick={() => void startCheckout(interval)}
-      >
-        {loading ? "Opening checkout…" : children}
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className={className}
+          disabled={loading}
+          onClick={() => void startCheckout(interval)}
+        >
+          {loading ? "Opening checkout…" : children}
+        </button>
+        <SandboxBadge />
+      </div>
       {error && (
         <span className="text-xs text-red-600">{error}</span>
       )}

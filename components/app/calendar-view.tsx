@@ -5,7 +5,6 @@ import { getCalendar } from "@/lib/api/calendar";
 import type { CalendarEvent, ScheduleItem } from "@/lib/api/types";
 import {
   formatTimeRange,
-  layoutOverlapping,
 } from "@/lib/calendar-layout";
 import { GoogleCalendarCard } from "./google-calendar-card";
 import { ScheduleItemEditor } from "./schedule-item-editor";
@@ -54,6 +53,7 @@ type Positioned = {
   endAt: string;
   column: number;
   columns: number;
+  stackIndex: number;
   scheduleItem?: ScheduleItem;
   calendarEvent?: CalendarEvent;
 };
@@ -161,23 +161,16 @@ export function CalendarView() {
       });
     }
 
-    const layout = layoutOverlapping(
-      raw.map((r) => ({
-        id: r.id,
-        startMs: new Date(r.startAt).getTime(),
-        endMs: new Date(r.endAt).getTime(),
-      })),
+    raw.sort(
+      (a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime(),
     );
-    const layoutById = new Map(layout.map((l) => [l.id, l]));
 
-    return raw.map((r) => {
-      const l = layoutById.get(r.id)!;
-      return {
-        ...r,
-        column: l.column,
-        columns: l.columns,
-      };
-    });
+    return raw.map((r, index) => ({
+      ...r,
+      column: 0,
+      columns: 1,
+      stackIndex: index,
+    }));
   }
 
   function shiftWeek(dir: number) {
@@ -269,8 +262,6 @@ export function CalendarView() {
               >
                 {!loading &&
                   eventsForDay(d).map((ev) => {
-                    const widthPct = 100 / ev.columns;
-                    const leftPct = ev.column * widthPct;
                     const timeLabel = formatTimeRange(ev.startAt, ev.endAt);
                     return (
                       <button
@@ -280,8 +271,9 @@ export function CalendarView() {
                         style={{
                           top: ev.top,
                           height: ev.height,
-                          left: `calc(${leftPct}% + 2px)`,
-                          width: `calc(${widthPct}% - 4px)`,
+                          left: "2px",
+                          width: "calc(100% - 4px)",
+                          zIndex: ev.stackIndex + 1,
                         }}
                         title={`${timeLabel} · ${ev.title}`}
                         onClick={() => handleEventClick(ev)}

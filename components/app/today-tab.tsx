@@ -44,7 +44,11 @@ export function TodayTab() {
     <div className="today-layout">
       <div className="today-main">
         <div className="today-glow" />
-        <TodayChat firstName={firstName} onPlanUpdated={loadToday} />
+        <TodayChat
+          firstName={firstName}
+          timezone={data?.profile?.timezone}
+          onPlanUpdated={loadToday}
+        />
       </div>
       {loading ? (
         <aside className="context-panel">

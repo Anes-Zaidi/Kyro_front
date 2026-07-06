@@ -10,13 +10,25 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ApiError } from "@/lib/api/client";
-import { decomposeGoal } from "@/lib/api/goals";
+import { formatApiErrorMessage } from "@/lib/api/errors";
+import {
+  decomposeGoal,
+  fetchGoalDecomposeQuestions,
+  type GoalDecomposeIntakeQuestion,
+} from "@/lib/api/goals";
 import { triggerPlan } from "@/lib/api/plan";
 import type { Goal } from "@/lib/api/types";
 import {
   toDatetimeLocalValue,
   toIsoFromDatetimeLocal,
 } from "@/lib/dates";
+import {
+  GoalBreakdownFollowUp,
+  buildFollowUpAnswersPayload,
+  emptyFollowUpAnswers,
+  validateFollowUpAnswers,
+  type FollowUpAnswerState,
+} from "@/components/app/goal-breakdown-follow-up";
 
 const WEEKLY_OPTIONS = [
   { value: "~2h/week", label: "~2h/week" },
@@ -24,7 +36,7 @@ const WEEKLY_OPTIONS = [
   { value: "~10h+/week", label: "~10h+/week" },
 ];
 
-type Step = "questions" | "result";
+type Step = "baseline" | "followUp" | "result";
 
 type GoalBreakdownSheetProps = {
   goal: Goal | null;
@@ -39,11 +51,21 @@ export function GoalBreakdownSheet({
   onOpenChange,
   onComplete,
 }: GoalBreakdownSheetProps) {
-  const [step, setStep] = useState<Step>("questions");
+  const [step, setStep] = useState<Step>("baseline");
   const [targetDate, setTargetDate] = useState("");
   const [weeklyHours, setWeeklyHours] = useState("~5h/week");
   const [obstacle, setObstacle] = useState("");
   const [notes, setNotes] = useState("");
+  const [intakeIntro, setIntakeIntro] = useState("");
+  const [intakeQuestions, setIntakeQuestions] = useState<
+    GoalDecomposeIntakeQuestion[]
+  >([]);
+  const [followUpAnswers, setFollowUpAnswers] = useState<
+    Record<string, FollowUpAnswerState>
+  >({});
+  const [followUpValidationError, setFollowUpValidationError] = useState<
+    string | null
+  >(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [milestonesCreated, setMilestonesCreated] = useState(0);
@@ -51,26 +73,71 @@ export function GoalBreakdownSheet({
 
   useEffect(() => {
     if (!goal || !open) return;
-    setStep("questions");
+    setStep("baseline");
     setTargetDate(toDatetimeLocalValue(goal.target_date));
     setWeeklyHours("~5h/week");
     setObstacle("");
     setNotes("");
+    setIntakeIntro("");
+    setIntakeQuestions([]);
+    setFollowUpAnswers({});
+    setFollowUpValidationError(null);
     setError(null);
     setMilestonesCreated(0);
     setTasksCreated(0);
   }, [goal, open]);
 
-  async function submitBreakdown() {
+  function baselinePayload() {
+    return {
+      target_date: toIsoFromDatetimeLocal(targetDate),
+      weekly_hours: weeklyHours,
+      obstacle: obstacle.trim() || null,
+      notes: notes.trim() || null,
+    };
+  }
+
+  async function continueToFollowUp() {
     if (!goal || loading) return;
     setLoading(true);
     setError(null);
     try {
+      const intake = await fetchGoalDecomposeQuestions(goal.id, baselinePayload());
+      setIntakeIntro(intake.intro);
+      setIntakeQuestions(intake.questions);
+      setFollowUpAnswers(emptyFollowUpAnswers(intake.questions));
+      setFollowUpValidationError(null);
+      setStep("followUp");
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Kyro could not prepare follow-up questions.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function submitBreakdown() {
+    if (!goal || loading) return;
+    const validationError = validateFollowUpAnswers(
+      intakeQuestions,
+      followUpAnswers,
+    );
+    if (validationError) {
+      setFollowUpValidationError(validationError);
+      return;
+    }
+    setFollowUpValidationError(null);
+    setLoading(true);
+    setError(null);
+    try {
       const res = await decomposeGoal(goal.id, {
-        target_date: toIsoFromDatetimeLocal(targetDate),
-        weekly_hours: weeklyHours,
-        obstacle: obstacle.trim() || null,
-        notes: notes.trim() || null,
+        ...baselinePayload(),
+        follow_up_answers: buildFollowUpAnswersPayload(
+          intakeQuestions,
+          followUpAnswers,
+        ),
       });
       setMilestonesCreated(res.milestones_created);
       setTasksCreated(res.tasks_created);
@@ -93,11 +160,7 @@ export function GoalBreakdownSheet({
       onComplete();
       onOpenChange(false);
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not plan your week. Try from Today.",
-      );
+      setError(formatApiErrorMessage(err, "Could not plan your week. Try from Today."));
     } finally {
       setLoading(false);
     }
@@ -106,6 +169,22 @@ export function GoalBreakdownSheet({
   function close() {
     if (step === "result") onComplete();
     onOpenChange(false);
+  }
+
+  function handleFollowUpChange(
+    questionId: string,
+    patch: Partial<FollowUpAnswerState>,
+  ) {
+    setFollowUpAnswers((prev) => ({
+      ...prev,
+      [questionId]: {
+        selectedOptionId: null,
+        freeText: "",
+        ...prev[questionId],
+        ...patch,
+      },
+    }));
+    setFollowUpValidationError(null);
   }
 
   return (
@@ -122,7 +201,7 @@ export function GoalBreakdownSheet({
         </SheetHeader>
 
         <div className="goal-sheet-body">
-          {step === "questions" && (
+          {step === "baseline" && (
             <div className="goal-breakdown-body">
             <label className="goal-datetime-label">
               Target date (optional)
@@ -175,6 +254,16 @@ export function GoalBreakdownSheet({
             </div>
           )}
 
+          {step === "followUp" && (
+            <GoalBreakdownFollowUp
+              intro={intakeIntro}
+              questions={intakeQuestions}
+              answers={followUpAnswers}
+              onAnswerChange={handleFollowUpChange}
+              validationError={followUpValidationError}
+            />
+          )}
+
           {step === "result" && (
             <div className="goal-breakdown-result">
               <p>
@@ -188,11 +277,16 @@ export function GoalBreakdownSheet({
             </div>
           )}
 
-          {error && <div className="form-banner error">{error}</div>}
+          {error && step !== "followUp" && (
+            <div className="form-banner error">{error}</div>
+          )}
+          {error && step === "followUp" && !followUpValidationError && (
+            <div className="form-banner error">{error}</div>
+          )}
         </div>
 
         <SheetFooter className="goal-sheet-footer mt-auto shrink-0">
-          {step === "questions" ? (
+          {step === "baseline" ? (
             <>
               <button
                 type="button"
@@ -200,6 +294,29 @@ export function GoalBreakdownSheet({
                 onClick={close}
               >
                 Cancel
+              </button>
+              <button
+                type="button"
+                className="goal-add-save"
+                disabled={loading}
+                onClick={() => void continueToFollowUp()}
+              >
+                {loading ? "Kyro is thinking…" : "Continue"}
+              </button>
+            </>
+          ) : step === "followUp" ? (
+            <>
+              <button
+                type="button"
+                className="goal-add-cancel"
+                disabled={loading}
+                onClick={() => {
+                  setError(null);
+                  setFollowUpValidationError(null);
+                  setStep("baseline");
+                }}
+              >
+                Back
               </button>
               <button
                 type="button"

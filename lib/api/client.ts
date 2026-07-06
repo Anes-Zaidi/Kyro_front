@@ -20,29 +20,63 @@ async function getToken(): Promise<string | null> {
   return session?.access_token ?? null;
 }
 
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    const supabase = createClient();
+    const { data: refreshed, error } = await supabase.auth.refreshSession();
+    if (!error && refreshed.session?.access_token) {
+      return refreshed.session.access_token;
+    }
+    return getToken();
+  })();
+
+  try {
+    return await refreshPromise;
+  } finally {
+    refreshPromise = null;
+  }
+}
+
 /**
  * Thin fetch wrapper for the Express backend. Reads the Supabase browser
- * session JWT and injects it as a Bearer token. On 401 it bounces the user to
- * /login.
+ * session JWT and injects it as a Bearer token. On 401 it refreshes the
+ * session once before redirecting to /login.
  */
 export async function apiFetch<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
-  const token = await getToken();
+  let token = await getToken();
 
-  const response = await fetch(`${BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(init?.headers ?? {}),
-    },
-  });
+  const request = (authToken: string | null) =>
+    fetch(`${BASE_URL}${path}`, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        ...(init?.headers ?? {}),
+      },
+    });
+
+  let response = await request(token);
 
   if (response.status === 401) {
-    if (typeof window !== "undefined") {
-      window.location.href = "/login";
+    token = await refreshAccessToken();
+    if (token) {
+      response = await request(token);
+    }
+  }
+
+  if (response.status === 401) {
+    if (typeof window !== "undefined" && !token) {
+      const next = encodeURIComponent(
+        window.location.pathname + window.location.search,
+      );
+      window.location.href = `/login?next=${next}`;
     }
     throw new ApiError(401, "Unauthorized");
   }

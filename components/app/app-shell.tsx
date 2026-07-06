@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   CalendarDays,
   CheckSquare,
+  Lightbulb,
   Settings,
   Sun,
   Target,
@@ -30,7 +31,8 @@ import {
 import { KyroMark } from "@/components/kyro-logo";
 
 const NAV = [
-  { href: "/today", label: "Today", icon: Sun },
+  { href: "/today", label: "Home", icon: Sun },
+  { href: "/ideas", label: "Ideas", icon: Lightbulb },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/tasks", label: "Tasks", icon: CheckSquare },
   { href: "/goals", label: "Goals", icon: Target },

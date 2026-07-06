@@ -219,6 +219,17 @@ export function PageTour({
   useEffect(() => {
     if (!active || !step) return;
 
+    if (pageId === "today") {
+      if (step.anchor === "unload-composer") {
+        router.replace("/today?tab=brain-dump", { scroll: false });
+      } else if (
+        step.anchor === "today-chat" ||
+        step.anchor === "today-context"
+      ) {
+        router.replace("/today?tab=plan", { scroll: false });
+      }
+    }
+
     const el = getAnchorElement(step.anchor);
     let scrollCleanup = () => {};
 
@@ -242,7 +253,7 @@ export function PageTour({
       window.removeEventListener("scroll", onLayout, true);
       observer?.disconnect();
     };
-  }, [active, step, stepIndex, refreshRect, reducedMotion]);
+  }, [active, step, stepIndex, refreshRect, reducedMotion, pageId, router]);
 
   if (!mounted || !active || !step || !tour) return null;
 

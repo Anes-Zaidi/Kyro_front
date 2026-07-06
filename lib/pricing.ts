@@ -28,10 +28,9 @@ export const PLANS: Record<SubscriptionTier, PlanDefinition> = {
     features: [
       { label: "Goals, tasks & reminders", included: true },
       { label: "Calendar view", included: true },
-      { label: "1 AI daily plan (on signup)", included: true },
-      { label: "5 brain dumps per month", included: true },
+      { label: "50 AI credits per month", included: true },
       { label: "Google Calendar sync", included: false },
-      { label: "Unlimited AI planning", included: false },
+      { label: "Unlimited AI", included: false },
     ],
   },
   pro: {
@@ -44,9 +43,9 @@ export const PLANS: Record<SubscriptionTier, PlanDefinition> = {
     cta: "Start 14-day trial",
     features: [
       { label: "Everything in Free", included: true },
-      { label: "Unlimited AI daily planning", included: true },
+      { label: "Unlimited AI credits", included: true },
       { label: "Goal AI breakdown", included: true },
-      { label: "Unlimited brain dumps", included: true },
+      { label: "Brain dump routing", included: true },
       { label: "Journal AI reflection", included: true },
       { label: "Google Calendar sync", included: true },
       { label: "Push notifications", included: true },

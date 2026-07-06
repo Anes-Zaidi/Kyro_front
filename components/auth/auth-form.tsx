@@ -253,6 +253,20 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           >
             {loading ? "Please wait..." : isLogin ? "Sign in" : "Create account"}
           </button>
+
+          {!isLogin && (
+            <p className="text-center text-xs text-text-muted">
+              By creating an account you agree to our{" "}
+              <Link href="/terms" className="underline underline-offset-2">
+                Terms
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" className="underline underline-offset-2">
+                Privacy Policy
+              </Link>
+              .
+            </p>
+          )}
         </form>
 
         <p className="mt-6 text-center text-sm text-text-secondary">

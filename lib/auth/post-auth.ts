@@ -5,6 +5,7 @@ const BACKEND_URL =
 
 export const APP_ROUTES = [
   "/today",
+  "/ideas",
   "/calendar",
   "/tasks",
   "/goals",
@@ -18,9 +19,12 @@ export async function hasProfile(accessToken: string): Promise<boolean> {
       headers: { Authorization: `Bearer ${accessToken}` },
       cache: "no-store",
     });
-    return res.ok;
+    if (res.status === 404) return false;
+    if (res.ok) return true;
+    // Backend unreachable or other error — don't send existing users to onboarding
+    return true;
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -30,7 +34,7 @@ export async function resolvePostAuthDestination(
 ): Promise<string> {
   if (!accessToken) return "/onboarding";
   const profileExists = await hasProfile(accessToken);
-  return profileExists ? "/today" : "/onboarding";
+  return profileExists ? "/today?tab=brain-dump" : "/onboarding";
 }
 
 /** Client-side post-login redirect (password sign-in). */

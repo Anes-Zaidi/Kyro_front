@@ -1,73 +1,127 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
-import { createBrainDump, getBrainDumps } from "@/lib/api/brain-dumps";
-import type { BrainDump, BrainDumpClassification } from "@/lib/api/types";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
+import {
+  createBrainDump,
+  getBrainDumps,
+  retryBrainDumpClassification,
+} from "@/lib/api/brain-dumps";
+import { getGoals } from "@/lib/api/goals";
+import type { BrainDump, BrainDumpItem, Goal } from "@/lib/api/types";
+import { BrainDumpItemRow } from "./brain-dump-item-row";
 import { MicButton } from "./mic-button";
 
-const BADGE_LABELS: Record<BrainDumpClassification, string> = {
-  goal: "Goal",
-  task: "Task",
-  reminder: "Reminder",
-  journal_entry: "Journal",
-  memory: "Memory",
-  none: "Noise",
-};
+const POLL_MS = 3000;
+const WATCHDOG_MS = 90_000;
 
-function Badge({ dump }: { dump: BrainDump }) {
-  if (!dump.classified_as) {
-    return (
-      <span className="bd-badge pending">
-        <Loader2 className="bd-spin" /> classifying…
-      </span>
-    );
-  }
-  return (
-    <span
-      className={`bd-badge ${dump.classified_as}`}
-      title={dump.ai_reasoning ?? undefined}
-    >
-      {BADGE_LABELS[dump.classified_as]}
-    </span>
+function localDateKey() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function dumpStatus(dump: BrainDump) {
+  return dump.classification_status ?? "pending";
+}
+
+function needsPolling(dumps: BrainDump[]) {
+  return dumps.some((dump) => {
+    if (dumpStatus(dump) === "pending") return true;
+    return dump.items.some((item) => item.action_status === "pending");
+  });
+}
+
+function pendingItemCount(dumps: BrainDump[]) {
+  return dumps.reduce(
+    (count, dump) =>
+      count + dump.items.filter((item) => item.action_status === "pending").length,
+    0,
   );
 }
 
-export function BrainDumpTab() {
+function isWatchdogStale(dump: BrainDump, now: number) {
+  if (dumpStatus(dump) !== "pending") return false;
+  if (!dump.created_at) return false;
+  return now - new Date(dump.created_at).getTime() >= WATCHDOG_MS;
+}
+
+function isDumpResolved(dump: BrainDump) {
+  if (dumpStatus(dump) === "pending") return false;
+  if (dump.items.length === 0) return dumpStatus(dump) === "completed";
+  return dump.items.every(
+    (item) =>
+      item.action_status !== "pending" && item.action_status !== "failed",
+  );
+}
+
+function formatDumpTime(iso: string | null) {
+  if (!iso) return "Earlier";
+  return new Date(iso).toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+type BrainDumpTabProps = {
+  onPendingCountChange?: (count: number) => void;
+  onRequestPlanTab?: () => void;
+};
+
+export function BrainDumpTab({
+  onPendingCountChange,
+  onRequestPlanTab,
+}: BrainDumpTabProps) {
   const [text, setText] = useState("");
   const [dumps, setDumps] = useState<BrainDump[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
   const [saving, setSaving] = useState(false);
   const [loadingDumps, setLoadingDumps] = useState(true);
+  const [hasInterim, setHasInterim] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const [expandedHistory, setExpandedHistory] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [showPlanNudge, setShowPlanNudge] = useState(false);
+  const [submitToast, setSubmitToast] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const committedRef = useRef("");
-  const wasEmptyRef = useRef(true);
-  const [hasInterim, setHasInterim] = useState(false);
+  const prevPendingRef = useRef(0);
 
-  function handleTranscript(transcript: string, isFinal: boolean) {
-    if (isFinal) {
-      setHasInterim(false);
-      const trimmed = transcript.trim();
-      const hadContent = Boolean(committedRef.current.trim());
-      committedRef.current = committedRef.current
-        ? `${committedRef.current} ${trimmed}`
-        : trimmed;
-      setText(committedRef.current);
-      if (wasEmptyRef.current && !hadContent && committedRef.current.trim()) {
-        wasEmptyRef.current = false;
-        void submit(committedRef.current);
+  const inboxGoalId = useMemo(
+    () => goals.find((g) => g.title === "Inbox")?.id ?? null,
+    [goals],
+  );
+
+  const pendingCount = useMemo(() => pendingItemCount(dumps), [dumps]);
+
+  const pendingItems = useMemo(() => {
+    const rows: { dumpId: string; item: BrainDumpItem }[] = [];
+    for (const dump of dumps) {
+      for (const item of dump.items) {
+        if (item.action_status === "pending" && !item.id.startsWith("legacy-")) {
+          rows.push({ dumpId: dump.id, item });
+        }
       }
-    } else {
-      setHasInterim(true);
-      setText(
-        committedRef.current ? `${committedRef.current} ${transcript}` : transcript,
-      );
     }
-  }
+    return rows;
+  }, [dumps]);
+
+  const historyDumps = useMemo(
+    () => dumps.filter((dump) => isDumpResolved(dump)),
+    [dumps],
+  );
 
   const refresh = useCallback(async () => {
     try {
-      const res = await getBrainDumps();
-      setDumps(res.brain_dumps);
+      const [dumpRes, goalRes] = await Promise.all([
+        getBrainDumps(),
+        getGoals(),
+      ]);
+      setDumps(dumpRes.brain_dumps);
+      setGoals(goalRes.goals);
     } catch {
       // ignore transient poll errors
     } finally {
@@ -79,13 +133,25 @@ export function BrainDumpTab() {
     void refresh();
   }, [refresh]);
 
-  // Poll while any dump is still awaiting classification.
   useEffect(() => {
-    const hasPending = dumps.some((d) => d.classified_as === null);
+    onPendingCountChange?.(pendingCount);
+    if (prevPendingRef.current > 0 && pendingCount === 0) {
+      setShowPlanNudge(true);
+    }
+    prevPendingRef.current = pendingCount;
+  }, [pendingCount, onPendingCountChange]);
 
-    if (hasPending && !pollRef.current) {
-      pollRef.current = setInterval(refresh, 3000);
-    } else if (!hasPending && pollRef.current) {
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 5000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const shouldPoll = needsPolling(dumps);
+
+    if (shouldPoll && !pollRef.current) {
+      pollRef.current = setInterval(refresh, POLL_MS);
+    } else if (!shouldPoll && pollRef.current) {
       clearInterval(pollRef.current);
       pollRef.current = null;
     }
@@ -98,40 +164,103 @@ export function BrainDumpTab() {
     };
   }, [dumps, refresh]);
 
+  useEffect(() => {
+    if (!submitToast) return;
+    const id = window.setTimeout(() => setSubmitToast(null), 2500);
+    return () => window.clearTimeout(id);
+  }, [submitToast]);
+
+  function handleTranscript(transcript: string, isFinal: boolean) {
+    if (isFinal) {
+      setHasInterim(false);
+      const trimmed = transcript.trim();
+      committedRef.current = committedRef.current
+        ? `${committedRef.current} ${trimmed}`
+        : trimmed;
+      setText(committedRef.current);
+    } else {
+      setHasInterim(true);
+      setText(
+        committedRef.current ? `${committedRef.current} ${transcript}` : transcript,
+      );
+    }
+  }
+
+  function updateItemInDump(dumpId: string, item: BrainDumpItem) {
+    setDumps((prev) =>
+      prev.map((dump) =>
+        dump.id === dumpId
+          ? {
+              ...dump,
+              items: dump.items.map((row) =>
+                row.id === item.id ? item : row,
+              ),
+            }
+          : dump,
+      ),
+    );
+  }
+
   async function submit(content?: string) {
     const raw = (content ?? text).trim();
     if (!raw || saving) return;
     setSaving(true);
+    setShowPlanNudge(false);
     try {
       const res = await createBrainDump(raw);
       setDumps((prev) => [res.brain_dump, ...prev]);
       setText("");
       committedRef.current = "";
-      wasEmptyRef.current = true;
+      setSubmitToast("Sorting…");
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleRetry(dumpId: string) {
+    await retryBrainDumpClassification(dumpId);
+    setDumps((prev) =>
+      prev.map((dump) =>
+        dump.id === dumpId
+          ? {
+              ...dump,
+              classification_status: "pending",
+              classification_error: null,
+              items: [],
+            }
+          : dump,
+      ),
+    );
+    void refresh();
+  }
+
+  function toggleHistory(dumpId: string) {
+    setExpandedHistory((prev) => {
+      const next = new Set(prev);
+      if (next.has(dumpId)) next.delete(dumpId);
+      else next.add(dumpId);
+      return next;
+    });
   }
 
   return (
     <div className="bd-wrap" data-lenis-prevent>
       <div className="bd-inner">
         <header className="bd-head">
-          <h1 className="bd-title">Brain dump</h1>
+          <h1 className="bd-title">Unload</h1>
           <p className="bd-sub">
-            Get it out of your head. I'll sort each thought into goals, tasks,
-            reminders, or journal entries.
+            Unload your head — Kyro will sort thoughts into tasks, goals, ideas,
+            and reminders.
           </p>
         </header>
 
-        <div className="bd-composer">
+        <div className="bd-composer" data-tour="unload-composer">
           <textarea
             className={hasInterim ? "interim-active" : undefined}
             value={text}
             onChange={(e) => {
               setText(e.target.value);
               committedRef.current = e.target.value;
-              wasEmptyRef.current = !e.target.value.trim();
               setHasInterim(false);
             }}
             onKeyDown={(e) => {
@@ -144,7 +273,7 @@ export function BrainDumpTab() {
             rows={5}
           />
           <div className="bd-composer-foot">
-            <span className="bd-hint">⌘ + Enter to dump</span>
+            <span className="bd-hint">⌘ + Enter to unload</span>
             <div className="bd-foot-actions">
               <MicButton onTranscript={handleTranscript} disabled={saving} />
               <button
@@ -153,26 +282,183 @@ export function BrainDumpTab() {
                 onClick={() => void submit()}
                 disabled={saving || !text.trim()}
               >
-                {saving ? "Saving…" : "Dump it"}
+                {saving ? "Saving…" : "Unload"}
               </button>
             </div>
           </div>
+          {submitToast ? (
+            <p className="bd-submit-toast">{submitToast}</p>
+          ) : null}
         </div>
+
+        {showPlanNudge && pendingCount === 0 ? (
+          <div className="bd-plan-nudge">
+            <div>
+              <strong>Sorted.</strong>
+              <p>Work this into today&apos;s plan?</p>
+            </div>
+            <button
+              type="button"
+              className="bd-item-btn primary"
+              onClick={() => {
+                setShowPlanNudge(false);
+                onRequestPlanTab?.();
+              }}
+            >
+              Plan & schedule
+            </button>
+          </div>
+        ) : null}
+
+        {pendingItems.length > 0 ? (
+          <section className="bd-review-section">
+            <h2 className="bd-section-title">
+              Needs your OK
+              <span className="bd-section-count">{pendingItems.length}</span>
+            </h2>
+            <div className="bd-review-queue">
+              {pendingItems.map(({ dumpId, item }) => (
+                <BrainDumpItemRow
+                  key={item.id}
+                  item={item}
+                  goals={goals}
+                  inboxGoalId={inboxGoalId}
+                  onUpdated={(updated) => updateItemInDump(dumpId, updated)}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <div className="bd-feed">
           {loadingDumps ? (
-            <p className="context-empty">Loading brain dumps…</p>
+            <p className="context-empty">Loading…</p>
           ) : dumps.length === 0 ? (
             <p className="context-empty">
-              Nothing captured yet today. Start typing above.
+              Nothing unloaded yet today. Start typing above.
             </p>
           ) : null}
-          {dumps.map((dump) => (
-            <div key={dump.id} className="bd-item">
-              <p className="bd-item-text">{dump.raw_content}</p>
-              <Badge dump={dump} />
-            </div>
-          ))}
+
+          {dumps
+            .filter((dump) => dumpStatus(dump) === "pending" || !isDumpResolved(dump))
+            .map((dump) => {
+              const status = dumpStatus(dump);
+              const stale = isWatchdogStale(dump, now);
+              const visibleItems = dump.items.filter(
+                (item) => item.action_status !== "pending",
+              );
+
+              if (status === "completed" && visibleItems.length === 0) {
+                return null;
+              }
+
+              return (
+                <div key={dump.id} className="bd-card">
+                  <div className="bd-card-head">
+                    <p className="bd-item-text">{dump.raw_content}</p>
+                    {status === "pending" ? (
+                      <span className="bd-badge pending">
+                        <Loader2 className="bd-spin" /> Sorting…
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {status === "failed" || stale ? (
+                    <div className="bd-card-error">
+                      <p>
+                        {dump.classification_error ??
+                          "Taking longer than usual — classification may have failed."}
+                      </p>
+                      <button
+                        type="button"
+                        className="bd-item-btn primary"
+                        onClick={() => void handleRetry(dump.id)}
+                      >
+                        Retry classification
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {visibleItems.length > 0 ? (
+                    <div className="bd-item-list">
+                      {visibleItems.map((item) => (
+                        <BrainDumpItemRow
+                          key={item.id}
+                          item={item}
+                          goals={goals}
+                          inboxGoalId={inboxGoalId}
+                          onUpdated={(updated) =>
+                            updateItemInDump(dump.id, updated)
+                          }
+                        />
+                      ))}
+                    </div>
+                  ) : status === "pending" ? (
+                    <p className="bd-card-status">Sorting your thoughts…</p>
+                  ) : null}
+                </div>
+              );
+            })}
+
+          {historyDumps.length > 0 ? (
+            <section className="bd-history-section">
+              <h2 className="bd-section-title">Earlier today</h2>
+              {historyDumps.map((dump) => {
+                const expanded = expandedHistory.has(dump.id);
+                const resolvedCount = dump.items.filter(
+                  (i) => i.action_status !== "dismissed",
+                ).length;
+                return (
+                  <div key={dump.id} className="bd-history-card">
+                    <button
+                      type="button"
+                      className="bd-history-toggle"
+                      onClick={() => toggleHistory(dump.id)}
+                    >
+                      {expanded ? (
+                        <ChevronDown className="size-4" />
+                      ) : (
+                        <ChevronRight className="size-4" />
+                      )}
+                      <span>
+                        {formatDumpTime(dump.created_at)} ·{" "}
+                        {resolvedCount || dump.items.length} item
+                        {(resolvedCount || dump.items.length) === 1 ? "" : "s"}{" "}
+                        sorted
+                      </span>
+                    </button>
+                    {expanded ? (
+                      <div className="bd-history-body">
+                        <p className="bd-history-raw">{dump.raw_content}</p>
+                        <div className="bd-item-list">
+                          {dump.items
+                            .filter((i) => i.action_status !== "dismissed")
+                            .map((item) => (
+                              <BrainDumpItemRow
+                                key={item.id}
+                                item={item}
+                                goals={goals}
+                                inboxGoalId={inboxGoalId}
+                                onUpdated={(updated) =>
+                                  updateItemInDump(dump.id, updated)
+                                }
+                              />
+                            ))}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </section>
+          ) : null}
+
+          {pendingCount === 0 &&
+          !loadingDumps &&
+          dumps.length > 0 &&
+          !showPlanNudge ? (
+            <p className="bd-caught-up">You&apos;re caught up. Unload anything else whenever.</p>
+          ) : null}
         </div>
       </div>
     </div>

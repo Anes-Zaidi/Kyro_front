@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getProfile, updateProfile } from "@/lib/api/profile";
-import { getBillingStatus } from "@/lib/api/billing";
+import { getBillingStatus, getCreditStatus, type CreditStatus } from "@/lib/api/billing";
 import { getIntegrationStatus } from "@/lib/api/integrations";
 import type { IntegrationStatus, PlanningMode, Profile } from "@/lib/api/types";
 import { PLANS, formatPrice } from "@/lib/pricing";
+import { FREE_MONTHLY_CREDITS, formatCreditsRemaining } from "@/lib/credits";
 import { createClient } from "@/lib/supabase/client";
 import { ProCheckoutButton } from "@/components/billing/pro-checkout-button";
 import { ManageSubscriptionButton } from "@/components/billing/manage-subscription-button";
@@ -67,6 +68,7 @@ export function SettingsView() {
   const [loading, setLoading] = useState(true);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "planning">("idle");
   const [integrations, setIntegrations] = useState<IntegrationStatus[]>([]);
+  const [credits, setCredits] = useState<CreditStatus | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
 
   const isDirty = useMemo(
@@ -91,6 +93,9 @@ export function SettingsView() {
     getIntegrationStatus()
       .then((res) => setIntegrations(res.providers))
       .catch(() => setIntegrations([]));
+    getCreditStatus()
+      .then((res) => setCredits(res.credits))
+      .catch(() => setCredits(null));
   }, []);
 
   useEffect(() => {
@@ -239,6 +244,23 @@ export function SettingsView() {
             ) : (
               <Link href="/pricing?upgrade=1" className="gcal-btn ghost">View plan</Link>
             )}
+          </div>
+          <div className="tour-replay-row" style={{ marginTop: 12 }}>
+            <div>
+              <div className="tour-replay-label">AI credits</div>
+              <div className="tour-replay-status">
+                {credits?.unlimited
+                  ? "Unlimited this month"
+                  : credits
+                    ? `${credits.used} of ${credits.allowance ?? FREE_MONTHLY_CREDITS} used · ${formatCreditsRemaining(credits.remaining, false)}`
+                    : "Loading…"}
+              </div>
+            </div>
+            {profile?.subscription_tier !== "pro" ? (
+              <Link href="/pricing?upgrade=1" className="gcal-btn ghost">
+                Get unlimited
+              </Link>
+            ) : null}
           </div>
         </section>
 

@@ -8,6 +8,7 @@ import {
   updateProfile,
 } from "@/lib/api/profile";
 import { getPreferences } from "@/lib/api/preferences";
+import { ApiError } from "@/lib/api/client";
 import type {
   LearnedPreference,
   LifeArea,
@@ -46,19 +47,34 @@ export function MeView() {
     "idle",
   );
   const [newArea, setNewArea] = useState("");
+  const [areaError, setAreaError] = useState<string | null>(null);
+  const [prefsError, setPrefsError] = useState(false);
+  const [prefsLoading, setPrefsLoading] = useState(true);
+  const [editingAreaId, setEditingAreaId] = useState<string | null>(null);
+  const [editingAreaName, setEditingAreaName] = useState("");
+
+  async function loadPreferences() {
+    setPrefsLoading(true);
+    try {
+      const res = await getPreferences();
+      setPreferences(res.preferences);
+      setPrefsError(false);
+    } catch {
+      setPrefsError(true);
+    } finally {
+      setPrefsLoading(false);
+    }
+  }
 
   useEffect(() => {
     getProfile()
       .then((res) => {
         setProfile(res.profile);
         setLifeAreas(res.life_areas);
+        return loadPreferences();
       })
       .catch(() => setProfile(null))
       .finally(() => setLoading(false));
-
-    getPreferences()
-      .then((res) => setPreferences(res.preferences))
-      .catch(() => setPreferences([]));
   }, []);
 
   async function patch(update: Partial<Profile>) {
@@ -68,6 +84,7 @@ export function MeView() {
       const res = await updateProfile(update);
       setProfile(res.profile);
       setSaveState("saved");
+      await loadPreferences();
       setTimeout(() => setSaveState("idle"), 1500);
     } catch {
       setSaveState("idle");
@@ -76,22 +93,52 @@ export function MeView() {
 
   async function addArea() {
     if (!newArea.trim()) return;
+    setAreaError(null);
     try {
       const res = await createLifeArea({ name: newArea.trim() });
       setLifeAreas((prev) => [...prev, res.life_area]);
       setNewArea("");
-    } catch {
-      // ignore
+      await loadPreferences();
+    } catch (err) {
+      setAreaError(
+        err instanceof ApiError ? err.message : "Could not add life area.",
+      );
     }
   }
 
   async function removeArea(id: string) {
+    setAreaError(null);
     setLifeAreas((prev) => prev.filter((a) => a.id !== id));
     try {
       await deleteLifeArea(id);
-    } catch {
+      await loadPreferences();
+    } catch (err) {
       const res = await getProfile().catch(() => null);
       if (res) setLifeAreas(res.life_areas);
+      setAreaError(
+        err instanceof ApiError ? err.message : "Could not remove life area.",
+      );
+    }
+  }
+
+  async function saveAreaRename(areaId: string) {
+    const name = editingAreaName.trim();
+    if (!name) {
+      setEditingAreaId(null);
+      return;
+    }
+    setAreaError(null);
+    try {
+      const res = await createLifeArea({ id: areaId, name });
+      setLifeAreas((prev) =>
+        prev.map((area) => (area.id === areaId ? res.life_area : area)),
+      );
+      setEditingAreaId(null);
+      await loadPreferences();
+    } catch (err) {
+      setAreaError(
+        err instanceof ApiError ? err.message : "Could not rename life area.",
+      );
     }
   }
 
@@ -225,24 +272,56 @@ export function MeView() {
             <div>
               <div className="me-section-title">Life areas</div>
               <div className="me-section-caption">
-                The parts of life Kyro helps you balance
+                The parts of life Kyro helps you balance — click a name to
+                rename, × to remove
               </div>
             </div>
           </div>
           <div className="chip-row">
-            {lifeAreas.map((area) => (
-              <span key={area.id} className="chip removable">
-                {area.name}
-                <button
-                  type="button"
-                  aria-label={`Remove ${area.name}`}
-                  onClick={() => removeArea(area.id)}
-                >
-                  ×
-                </button>
-              </span>
-            ))}
+            {lifeAreas.map((area) =>
+              editingAreaId === area.id ? (
+                <span key={area.id} className="chip">
+                  <input
+                    className="me-add-input"
+                    value={editingAreaName}
+                    autoFocus
+                    onChange={(e) => setEditingAreaName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void saveAreaRename(area.id);
+                      }
+                      if (e.key === "Escape") setEditingAreaId(null);
+                    }}
+                    onBlur={() => void saveAreaRename(area.id)}
+                  />
+                </span>
+              ) : (
+                <span key={area.id} className="chip removable">
+                  <button
+                    type="button"
+                    className="chip-label-btn"
+                    onClick={() => {
+                      setEditingAreaId(area.id);
+                      setEditingAreaName(area.name);
+                    }}
+                  >
+                    {area.name}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${area.name}`}
+                    onClick={() => removeArea(area.id)}
+                  >
+                    ×
+                  </button>
+                </span>
+              ),
+            )}
           </div>
+          {areaError ? (
+            <div className="form-banner error me-area-error">{areaError}</div>
+          ) : null}
           <div className="me-add-row">
             <input
               className="me-add-input"
@@ -276,9 +355,16 @@ export function MeView() {
               </div>
             </div>
           </div>
-          {preferences.length === 0 ? (
+          {prefsLoading ? (
+            <p className="context-empty">Loading what Kyro knows…</p>
+          ) : prefsError ? (
             <p className="context-empty">
-              Nothing yet — Kyro learns as you use it.
+              Could not load learned preferences — try refreshing the page.
+            </p>
+          ) : preferences.length === 0 ? (
+            <p className="context-empty">
+              Add memories in Brain Dump, or set rhythm and planning above —
+              Kyro saves them here.
             </p>
           ) : (
             <div className="pref-list">

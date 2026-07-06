@@ -72,7 +72,7 @@ export function TodayContext({
 
   return (
     <aside className="context-panel" data-lenis-prevent data-tour="today-context">
-      <h2 className="context-title">Today&apos;s Context</h2>
+      <h2 className="context-title">Schedule</h2>
 
       <div className="context-section">
         <div className="context-label">

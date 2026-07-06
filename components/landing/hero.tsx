@@ -230,7 +230,10 @@ export function Hero() {
 
       shouldFocus = !isSignUp;
     } catch (error) {
-      const fallback = "Something went wrong. Please try again.";
+      const fallback =
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again.";
 
       console.error(error instanceof Error ? error.message : "");
 

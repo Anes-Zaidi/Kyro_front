@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ApiError } from "@/lib/api/client";
-import { updateGoal } from "@/lib/api/goals";
+import { deleteGoal, updateGoal } from "@/lib/api/goals";
 import type { Goal, GoalStatus, LifeArea } from "@/lib/api/types";
 import {
   toDatetimeLocalValue,
@@ -29,6 +29,7 @@ type GoalEditDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
+  onDeleted?: () => void;
 };
 
 export function GoalEditDialog({
@@ -37,6 +38,7 @@ export function GoalEditDialog({
   open,
   onOpenChange,
   onSaved,
+  onDeleted,
 }: GoalEditDialogProps) {
   const [title, setTitle] = useState("");
   const [why, setWhy] = useState("");
@@ -44,7 +46,16 @@ export function GoalEditDialog({
   const [areaId, setAreaId] = useState<string | null>(null);
   const [targetDate, setTargetDate] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const milestoneCount = goal?.milestones?.length ?? 0;
+  const taskCount =
+    goal?.milestones?.reduce(
+      (sum, milestone) => sum + (milestone.tasks?.length ?? 0),
+      0,
+    ) ?? 0;
 
   useEffect(() => {
     if (!goal) return;
@@ -54,6 +65,7 @@ export function GoalEditDialog({
     setAreaId(goal.life_area_id);
     setTargetDate(toDatetimeLocalValue(goal.target_date));
     setError(null);
+    setConfirmDelete(false);
   }, [goal]);
 
   async function save() {
@@ -76,6 +88,25 @@ export function GoalEditDialog({
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!goal || deleting) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      await deleteGoal(goal.id);
+      onDeleted?.();
+      onSaved();
+      onOpenChange(false);
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Could not delete goal.",
+      );
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -149,6 +180,46 @@ export function GoalEditDialog({
               onChange={(e) => setTargetDate(e.target.value)}
             />
           </label>
+
+          {confirmDelete ? (
+            <div className="goal-delete-confirm">
+              <p className="goal-delete-confirm-text">
+                Permanently delete <strong>{title.trim() || "this goal"}</strong>
+                ? This removes {milestoneCount} milestone
+                {milestoneCount === 1 ? "" : "s"}, {taskCount} task
+                {taskCount === 1 ? "" : "s"}, and cancels any linked schedule
+                blocks. This cannot be undone.
+              </p>
+              <div className="goal-delete-actions">
+                <button
+                  type="button"
+                  className="goal-add-cancel"
+                  disabled={deleting}
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  Keep goal
+                </button>
+                <button
+                  type="button"
+                  className="goal-add-save destructive"
+                  disabled={deleting}
+                  onClick={() => void handleDelete()}
+                >
+                  {deleting ? "Deleting…" : "Delete permanently"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="goal-danger-zone">
+              <button
+                type="button"
+                className="goal-delete-trigger"
+                onClick={() => setConfirmDelete(true)}
+              >
+                Delete goal permanently…
+              </button>
+            </div>
+          )}
         </div>
 
         {error && <div className="form-banner error">{error}</div>}

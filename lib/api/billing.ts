@@ -20,6 +20,16 @@ export type BillingStatus = {
   provider: BillingProviderName | null;
 };
 
+export type CreditStatus = {
+  unlimited: boolean;
+  allowance: number | null;
+  used: number;
+  remaining: number | null;
+  period: string;
+  resetsAt: string;
+  costPerCall: number;
+};
+
 export function createCheckoutSession(interval: BillingInterval = "monthly") {
   return apiFetch<{ session: CheckoutSession }>("/api/billing/checkout", {
     method: "POST",
@@ -35,4 +45,8 @@ export function createBillingPortalSession() {
 
 export function getBillingStatus() {
   return apiFetch<BillingStatus>("/api/billing/status");
+}
+
+export function getCreditStatus() {
+  return apiFetch<{ credits: CreditStatus }>("/api/billing/credits");
 }

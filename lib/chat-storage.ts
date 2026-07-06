@@ -120,7 +120,11 @@ export async function sendChatMessage(
   };
 
   if (!response.ok) {
-    throw new Error(data.error ?? "Failed to send message");
+    const message =
+      response.status === 429
+        ? (data.error ?? "Too many requests. Try again in a few minutes.")
+        : (data.error ?? "Failed to send message");
+    throw new Error(message);
   }
 
   const contentPayload = data.message?.content;
@@ -129,8 +133,6 @@ export async function sendChatMessage(
   if (!content) {
     throw new Error("Empty response from server");
   }
-
-  console.log(data)
 
   return {
     content,

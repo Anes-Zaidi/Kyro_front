@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TOUR_CHAIN, TOUR_REGISTRY, type TourPageId } from "@/lib/tours/registry";
 import { readTourState } from "@/lib/tours/storage";
@@ -55,6 +56,15 @@ export function SettingsToursSection() {
       >
         Replay all tours
       </button>
+
+      <div className="mt-6 flex flex-wrap gap-4 text-sm text-text-secondary">
+        <Link href="/privacy" className="underline underline-offset-2 hover:text-text-primary">
+          Privacy Policy
+        </Link>
+        <Link href="/terms" className="underline underline-offset-2 hover:text-text-primary">
+          Terms of Service
+        </Link>
+      </div>
     </section>
   );
 }

@@ -143,17 +143,60 @@ export type BrainDumpClassification =
   | "reminder"
   | "journal_entry"
   | "memory"
+  | "idea"
   | "none";
+
+export type BrainDumpClassificationStatus = "pending" | "completed" | "failed";
+
+export type BrainDumpActionStatus =
+  | "pending"
+  | "auto_applied"
+  | "confirmed"
+  | "dismissed"
+  | "failed";
+
+export type BrainDumpItem = {
+  id: string;
+  brain_dump_id: string;
+  user_id: string;
+  content: string;
+  classification: BrainDumpClassification;
+  reasoning: string | null;
+  suggested_title: string | null;
+  suggest_reminder_at: string | null;
+  suggested_goal_id: string | null;
+  action_status: BrainDumpActionStatus;
+  linked_entity_id: string | null;
+  linked_entity_type: string | null;
+  sort_order: number;
+  created_at: string | null;
+};
 
 export type BrainDump = {
   id: string;
   user_id: string;
   raw_content: string;
-  classified_as: BrainDumpClassification | null;
-  ai_reasoning: string | null;
-  linked_entity_id: string | null;
-  linked_entity_type: string | null;
+  classification_status: BrainDumpClassificationStatus | null;
+  classification_error: string | null;
   created_at: string | null;
+  items: BrainDumpItem[];
+};
+
+export type IdeaStatus = "saved" | "exploring" | "archived" | "promoted";
+export type IdeaSource = "manual" | "brain_dump";
+
+export type Idea = {
+  id: string;
+  user_id: string;
+  title: string;
+  description: string | null;
+  status: IdeaStatus;
+  source: IdeaSource;
+  source_brain_dump_item_id: string | null;
+  life_area_id: string | null;
+  promoted_goal_id: string | null;
+  created_at: string | null;
+  updated_at: string | null;
 };
 
 export type JournalEntry = {
@@ -203,6 +246,10 @@ export type GoalTask = Task & {
 export type TasksResponse = {
   goalTasks: GoalTask[];
   reminders: Reminder[];
+  inbox: {
+    goal_id: string;
+    milestone_id: string;
+  };
 };
 
 export type IntegrationProviderName =

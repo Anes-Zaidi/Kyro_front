@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { PLANS, PLAN_ORDER, formatPrice, type SubscriptionTier } from "@/lib/pricing";
+import { ProCheckoutButton } from "@/components/billing/pro-checkout-button";
+import { SandboxBadge } from "@/components/billing/sandbox-badge";
 
 export function PlanSelectionStep({
   selected,
@@ -94,12 +96,28 @@ export function PlanSelectionStep({
       </div>
 
       {selected === "pro" && (
-        <p className="text-xs text-text-muted">
-          Pro checkout coming soon.{" "}
-          <Link href="/pricing?upgrade=1" className="underline underline-offset-2">
-            View pricing
-          </Link>
-        </p>
+        <div className="flex flex-col gap-2 rounded-[var(--radius-button)] border border-border bg-bg-secondary px-4 py-3">
+          <p className="text-xs text-text-secondary">
+            Start your {PLANS.pro.trialDays}-day Pro trial — unlimited AI and
+            calendar sync.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <ProCheckoutButton
+              interval={billingInterval}
+              className="rounded-[var(--radius-button)] bg-text-primary px-4 py-2 text-xs font-medium text-white"
+            >
+              Start Pro trial
+            </ProCheckoutButton>
+            <SandboxBadge />
+          </div>
+          <p className="text-xs text-text-muted">
+            Or continue on Free and upgrade anytime from{" "}
+            <Link href="/settings" className="underline underline-offset-2">
+              Settings
+            </Link>
+            .
+          </p>
+        </div>
       )}
     </div>
   );

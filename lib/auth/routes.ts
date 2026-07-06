@@ -1,5 +1,6 @@
 export const PROTECTED_PREFIXES = [
   "/today",
+  "/ideas",
   "/calendar",
   "/tasks",
   "/goals",
@@ -10,6 +11,7 @@ export const PROTECTED_PREFIXES = [
 
 export const APP_PREFIXES = [
   "/today",
+  "/ideas",
   "/calendar",
   "/tasks",
   "/goals",

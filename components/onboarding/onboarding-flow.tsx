@@ -135,7 +135,7 @@ export function OnboardingFlow() {
         return;
       }
 
-      router.push("/today?welcome=1");
+      router.push("/today?welcome=1&tab=brain-dump");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong. Try again.",

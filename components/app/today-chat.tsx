@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { formatApiErrorMessage } from "@/lib/api/errors";
 import {
   getTodayOpening,
   sendTodayChat,
@@ -38,8 +39,14 @@ function StarAvatar() {
   );
 }
 
-function greetingForNow(): string {
-  const hour = new Date().getHours();
+function greetingForNow(timezone?: string | null): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone ?? undefined,
+      hour: "numeric",
+      hour12: false,
+    }).format(new Date()),
+  );
   if (hour < 12) return "Morning";
   if (hour < 18) return "Afternoon";
   return "Evening";
@@ -53,12 +60,14 @@ function clearFollowUps(messages: StoredMessage[]): StoredMessage[] {
 
 export function TodayChat({
   firstName = "there",
+  timezone,
   onPlanUpdated,
 }: {
   firstName?: string;
+  timezone?: string | null;
   onPlanUpdated?: () => Promise<unknown>;
 }) {
-  const greeting = greetingForNow();
+  const greeting = greetingForNow(timezone);
   const todayLabel = new Date().toLocaleDateString([], {
     weekday: "long",
     month: "long",
@@ -212,7 +221,7 @@ export function TodayChat({
       });
       await applyChatResponse(res);
     } catch (error) {
-      const detail = error instanceof Error ? error.message : "Please try again.";
+      const detail = formatApiErrorMessage(error);
       setMessages((prev) => [
         ...prev,
         {
@@ -278,7 +287,7 @@ export function TodayChat({
           <div className="today-header">
             <div className="today-eyebrow">{todayLabel}</div>
             <h1 className="today-greeting">
-              {greeting}, <em>{firstName}</em>. Here&apos;s what today looks like.
+              {greeting}, <em>{firstName}</em>. Let&apos;s shape today&apos;s plan.
             </h1>
             {loadingOpening ? (
               <p className="today-sub context-empty">Loading your day…</p>

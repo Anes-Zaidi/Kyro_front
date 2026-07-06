@@ -14,6 +14,10 @@ export function getTasksView(status: TaskStatusFilter = "open") {
   return apiFetch<TasksResponse>(`/api/tasks${qs}`);
 }
 
+export function getTasksInbox() {
+  return apiFetch<{ inbox: TasksResponse["inbox"] }>("/api/tasks/inbox");
+}
+
 export type CreateTaskReminderInput = {
   content: string;
   remind_at?: string | null;
@@ -53,6 +57,8 @@ export type UpdateGoalTaskInput = {
   estimated_minutes?: number | null;
   energy_level?: "low" | "medium" | "high" | null;
   status?: TaskStatus;
+  milestone_id?: string;
+  goal_id?: string;
 };
 
 export function updateGoalTask(id: string, data: UpdateGoalTaskInput) {

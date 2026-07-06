@@ -105,7 +105,7 @@ export function TourProvider({
     markAppTourStarted();
     queueTour("today");
     if (pageId === "today") beginTour(100);
-    else router.push("/today");
+    else router.push("/today?tab=brain-dump");
   }, [beginTour, pageId, queueTour, router]);
 
   const handleNavigateTour = useCallback(

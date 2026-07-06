@@ -3,11 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, HelpCircle, Lock } from "lucide-react";
 import Link from "next/link";
-import {
-  getRecentJournal,
-  getTodayJournal,
-  saveTodayJournal,
-} from "@/lib/api/journal";
+import { getRecentJournal, getTodayJournal, saveTodayJournal } from "@/lib/api/journal";
+import { formatApiErrorMessage } from "@/lib/api/errors";
 import type { JournalEntry } from "@/lib/api/types";
 
 const MOODS = ["calm", "focused", "drained", "hopeful", "scattered"];
@@ -59,24 +56,30 @@ export function JournalTab() {
   const [past, setPast] = useState<JournalEntry[]>([]);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [loadingJournal, setLoadingJournal] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const firstLoad = useRef(true);
 
   useEffect(() => {
     setLoadingJournal(true);
-    Promise.all([getTodayJournal()
-      .then((res) => {
-        setPrompt(res.reflectionPrompt);
-        if (res.entry) {
-          setContent(res.entry.content);
-          setMood(res.entry.mood);
-        }
-      })
-      .catch(() => setPrompt("How did today actually feel?")),
+    setLoadError(null);
+    Promise.all([
+      getTodayJournal()
+        .then((res) => {
+          setPrompt(res.reflectionPrompt);
+          if (res.entry) {
+            setContent(res.entry.content);
+            setMood(res.entry.mood);
+          }
+        })
+        .catch((err) => {
+          setLoadError(formatApiErrorMessage(err));
+          setPrompt("How did today actually feel?");
+        }),
       getRecentJournal()
-      .then((res) => setPast(res.entries.filter((e) => !isToday(e.created_at))))
-      .catch(() => setPast([])),
+        .then((res) => setPast(res.entries.filter((e) => !isToday(e.created_at))))
+        .catch(() => setPast([])),
     ]).finally(() => setLoadingJournal(false));
   }, []);
 
@@ -163,6 +166,9 @@ export function JournalTab() {
         <div className="jr-book">
           <div className="jr-page">
             <h1 className="jr-date">{currentLabel}</h1>
+            {loadError && isTodayPage && (
+              <p className="jr-prompt text-amber-700">{loadError}</p>
+            )}
             {isTodayPage && prompt && <p className="jr-prompt">{prompt}</p>}
 
             {isTodayPage ? (

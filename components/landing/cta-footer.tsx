@@ -75,12 +75,12 @@ export function CtaFooter() {
             <span className="text-text-muted">© {year}</span>
           </div>
           <div className="flex gap-6">
-            <a href="#" className="transition-colors hover:text-text-secondary">
+            <Link href="/privacy" className="transition-colors hover:text-text-secondary">
               Privacy
-            </a>
-            <a href="#" className="transition-colors hover:text-text-secondary">
+            </Link>
+            <Link href="/terms" className="transition-colors hover:text-text-secondary">
               Terms
-            </a>
+            </Link>
           </div>
         </div>
       </footer>

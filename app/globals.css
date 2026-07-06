@@ -205,6 +205,8 @@ html.lenis body {
   --bg: #faf8f4;
   --surface: #ffffff;
   --surface-warm: #f5f1e9;
+  --bg-secondary: #f5f1e9;
+  --primary: #c68a3e;
   --ink: #1e2019;
   --ink-soft: #5b5a52;
   --ink-faint: #9c9a8e;
@@ -1272,10 +1274,27 @@ html.lenis body {
   width: 16px;
   height: 16px;
 }
+.app-shell .today-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: var(--radius-pill);
+  background: var(--amber-deep);
+  color: var(--surface);
+}
 .app-shell .today-tab-body {
   flex: 1;
   min-height: 0;
   display: flex;
+  flex-direction: column;
+  position: relative;
 }
 
 .app-shell .context-empty {
@@ -1343,6 +1362,9 @@ html.lenis body {
 .app-shell .bd-btn,
 .app-shell .goal-add-save,
 .app-shell .me-add-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  font-family: inherit;
   font-size: 13px;
   font-weight: 600;
   color: var(--surface);
@@ -1364,6 +1386,207 @@ html.lenis body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+.app-shell .bd-review-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--primary-light);
+  border-radius: 14px;
+  background: var(--primary-bg);
+}
+.app-shell .bd-review-banner strong {
+  display: block;
+  font-size: 14px;
+  color: var(--ink);
+}
+.app-shell .bd-review-banner p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.app-shell .bd-review-dismiss {
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  padding: 2px;
+}
+.app-shell .bd-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.app-shell .bd-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.app-shell .bd-card-source {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.app-shell .bd-card-count {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.app-shell .bd-card-status {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.app-shell .bd-card-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--danger-bg);
+  border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent);
+}
+.app-shell .bd-card-error p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger);
+}
+.app-shell .bd-item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.app-shell .bd-item-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-secondary);
+}
+.app-shell .bd-item-row.pending {
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.app-shell .bd-item-row.dismissed {
+  opacity: 0.55;
+}
+.app-shell .bd-item-row-main {
+  flex: 1;
+  min-width: 0;
+}
+.app-shell .bd-item-row-label {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+.app-shell .bd-item-row-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.app-shell .bd-item-row-reason {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.app-shell .bd-item-row-meta {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.app-shell .bd-item-link {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+}
+.app-shell .bd-item-link:hover {
+  text-decoration: underline;
+}
+.app-shell .bd-item-goal-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.app-shell .bd-item-goal-select {
+  appearance: none;
+  -webkit-appearance: none;
+  font-family: inherit;
+  width: 100%;
+  max-width: 320px;
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  outline: none;
+}
+.app-shell .bd-item-goal-select:focus {
+  border-color: var(--ink-soft);
+  box-shadow: 0 0 0 2px var(--amber-wash);
+}
+.app-shell .bd-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.app-shell button.bd-item-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  font-family: inherit;
+  line-height: 1.35;
+}
+.app-shell .bd-item-btn {
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--radius-pill);
+  padding: 7px 14px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.app-shell .bd-item-btn.primary {
+  background: var(--ink);
+  color: var(--surface);
+}
+.app-shell .bd-item-btn.ghost {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+.app-shell .bd-item-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .app-shell .bd-item {
   display: flex;
@@ -1395,23 +1618,47 @@ html.lenis body {
   color: var(--ink-soft);
   background: var(--surface-warm);
 }
-.app-shell .bd-badge.pending {
+.app-shell .bd-badge.pending,
+.app-shell .bd-badge-pending {
   color: var(--ink-faint);
 }
-.app-shell .bd-badge.goal {
+.app-shell .bd-badge.goal,
+.app-shell .bd-badge-goal {
   background: var(--amber-wash);
   color: var(--amber-deep);
   border-color: rgba(198, 138, 62, 0.3);
 }
-.app-shell .bd-badge.task {
+.app-shell .bd-badge.task,
+.app-shell .bd-badge-task {
   background: var(--ink);
   color: var(--surface);
   border-color: var(--ink);
 }
-.app-shell .bd-badge.reminder {
+.app-shell .bd-badge.reminder,
+.app-shell .bd-badge-reminder {
   background: var(--sage-wash);
   color: #4a573f;
   border-color: rgba(119, 135, 107, 0.3);
+}
+.app-shell .bd-badge.journal_entry,
+.app-shell .bd-badge-journal {
+  background: var(--surface-warm);
+  color: var(--ink-soft);
+}
+.app-shell .bd-badge.memory,
+.app-shell .bd-badge-memory {
+  background: var(--bg-secondary);
+  color: var(--ink-soft);
+}
+.app-shell .bd-badge.idea,
+.app-shell .bd-badge-idea {
+  background: #f3ecff;
+  color: #5c4d7a;
+  border-color: rgba(92, 77, 122, 0.25);
+}
+.app-shell .bd-badge.none,
+.app-shell .bd-badge-none {
+  opacity: 0.7;
 }
 .app-shell .bd-spin {
   width: 12px;
@@ -1423,6 +1670,248 @@ html.lenis body {
     transform: rotate(360deg);
   }
 }
+
+.app-shell .bd-submit-toast {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.app-shell .bd-plan-nudge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line);
+  background: var(--amber-wash);
+}
+
+.app-shell .bd-plan-nudge strong {
+  display: block;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.app-shell .bd-plan-nudge p {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.app-shell .bd-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  margin-bottom: 12px;
+}
+
+.app-shell .bd-section-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 11px;
+}
+
+.app-shell .bd-review-section {
+  margin-top: 24px;
+}
+
+.app-shell .bd-review-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.app-shell .bd-history-section {
+  margin-top: 28px;
+}
+
+.app-shell .bd-history-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.app-shell .bd-history-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  font-size: 13px;
+  color: var(--ink-soft);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.app-shell .bd-history-body {
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.app-shell .bd-history-raw {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+
+.app-shell .bd-caught-up {
+  margin-top: 20px;
+  font-size: 14px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+/* Ideas bank page */
+.app-shell .ideas-page {
+  max-width: 720px;
+}
+
+.app-shell .ideas-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.app-shell .ideas-head-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #f3ecff;
+  color: #5c4d7a;
+}
+
+.app-shell .ideas-add {
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.app-shell .ideas-add-title {
+  width: 100%;
+  border: none;
+  outline: none;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  background: transparent;
+}
+
+.app-shell .ideas-add-desc {
+  width: 100%;
+  margin-top: 10px;
+  border: none;
+  outline: none;
+  resize: vertical;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: transparent;
+}
+
+.app-shell .ideas-add-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.app-shell .ideas-toolbar {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.app-shell .ideas-list {
+  list-style: none;
+  margin-top: 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.app-shell .ideas-card {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.app-shell .ideas-card-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.app-shell .ideas-card-desc {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.app-shell .ideas-card-meta {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.app-shell .ideas-status {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-warm);
+  color: var(--ink-soft);
+}
+
+.app-shell .ideas-status-exploring {
+  background: #f3ecff;
+  color: #5c4d7a;
+}
+
+.app-shell .ideas-source {
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.app-shell .ideas-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 
 /* ============================================================
    JOURNAL TAB
@@ -2106,6 +2595,33 @@ html.lenis body {
   color: var(--ink-soft);
   font-size: 13px;
 }
+.kyro-goal-surface .goal-breakdown-follow-up {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.kyro-goal-surface .goal-breakdown-follow-up-intro {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+  margin: 0;
+}
+.kyro-goal-surface .goal-breakdown-follow-up-question {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kyro-goal-surface .goal-breakdown-follow-up-prompt {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0;
+}
+.kyro-goal-surface .goal-breakdown-follow-up-free-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .kyro-goal-surface .form-banner {
   font-size: 13px;
   padding: 10px 12px;
@@ -2143,6 +2659,57 @@ html.lenis body {
 .kyro-goal-surface button.goal-add-save:disabled {
   opacity: 0.5;
   cursor: default;
+}
+.kyro-goal-surface .goal-danger-zone {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.kyro-goal-surface .goal-delete-trigger,
+.kyro-goal-surface button.goal-delete-trigger {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #b42318;
+  background: none;
+  border: 1px dashed #f5c6c6;
+  border-radius: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  text-align: left;
+}
+.kyro-goal-surface .goal-delete-trigger:hover {
+  background: #fdecea;
+}
+.kyro-goal-surface .goal-delete-confirm {
+  margin-top: 8px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid #f5c6c6;
+  background: #fdecea;
+}
+.kyro-goal-surface .goal-delete-confirm-text {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #8b2e2e;
+}
+.kyro-goal-surface .goal-delete-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kyro-goal-surface .goal-add-save.destructive,
+.kyro-goal-surface button.goal-add-save.destructive {
+  background: #b42318 !important;
+  color: white !important;
+}
+.kyro-goal-surface .goal-add-save.destructive:hover:not(:disabled) {
+  background: #912018 !important;
 }
 
 .app-shell .goal-add-task-btn {
@@ -2229,6 +2796,26 @@ html.lenis body {
   font-size: 15px;
   line-height: 1;
   cursor: pointer;
+}
+.app-shell .chip.removable .chip-label-btn {
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.app-shell .chip.removable .chip-label-btn:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.app-shell .me-area-error {
+  margin-top: 10px;
 }
 .app-shell .me-add-row {
   display: flex;
@@ -2743,6 +3330,282 @@ html.lenis body {
   border: none;
   cursor: pointer;
   padding: 0;
+}
+
+/* Tasks board (Trello-style) */
+.app-shell .tasks-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.app-shell .tasks-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 32px 32px 0 32px;
+  flex-shrink: 0;
+}
+.app-shell .tasks-page-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.app-shell .tasks-search-input {
+  min-width: 180px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: var(--surface);
+  color: var(--ink);
+  outline: none;
+}
+.app-shell .tasks-tabbar {
+  display: flex;
+  gap: 4px;
+  padding: 16px 32px 0 32px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.app-shell .tasks-tab {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-faint);
+  border: none;
+  background: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+.app-shell .tasks-tab.active {
+  color: var(--ink);
+  border-bottom-color: var(--amber);
+}
+.app-shell .tasks-page-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.app-shell .tasks-board {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 32px 24px;
+}
+.app-shell .tasks-board-inbox-row {
+  margin-bottom: 24px;
+}
+.app-shell .tasks-board-inbox-row .tasks-board-column {
+  max-width: 320px;
+}
+.app-shell .tasks-board-swimlane {
+  margin-bottom: 28px;
+}
+.app-shell .tasks-board-swimlane-header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 0 4px;
+}
+.app-shell .tasks-board-swimlane-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+.app-shell .tasks-board-swimlane-count {
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+.app-shell .tasks-board-columns {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  align-items: flex-start;
+}
+.app-shell .tasks-board-column {
+  flex: 0 0 280px;
+  width: 280px;
+  max-height: min(70vh, 640px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-warm);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.app-shell .tasks-board-column.drop-target {
+  border-color: var(--amber);
+  box-shadow: 0 0 0 2px var(--amber-wash);
+}
+.app-shell .tasks-board-column-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px 10px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, 0.45);
+}
+.app-shell .tasks-board-column-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.app-shell .tasks-board-column-sub {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ink-faint);
+}
+.app-shell .tasks-board-column-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-faint);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+  flex-shrink: 0;
+}
+.app-shell .tasks-board-column-cards {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+.app-shell .tasks-board-column-foot {
+  padding: 8px 10px 10px 10px;
+  border-top: 1px solid var(--line-soft);
+}
+.app-shell .tasks-board-add-btn {
+  width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: none;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.app-shell .tasks-board-add-btn:hover {
+  color: var(--ink);
+  border-color: var(--amber);
+  background: var(--surface);
+}
+.app-shell .tasks-board-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.app-shell .tasks-board-add-input {
+  width: 100%;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--surface);
+  outline: none;
+}
+.app-shell .tasks-board-add-actions {
+  display: flex;
+  gap: 8px;
+}
+.app-shell .tasks-board-empty {
+  padding: 8px 4px 16px 4px;
+}
+.app-shell .task-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line-soft);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.app-shell .task-card.dragging {
+  opacity: 0.45;
+}
+.app-shell .task-card.overlay {
+  box-shadow: var(--shadow-md);
+  cursor: grabbing;
+}
+.app-shell .task-card.done {
+  opacity: 0.6;
+}
+.app-shell .task-card-drag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  margin-top: 2px;
+  border: none;
+  background: none;
+  color: var(--ink-faint);
+  cursor: grab;
+  flex-shrink: 0;
+}
+.app-shell .task-card-drag:active {
+  cursor: grabbing;
+}
+.app-shell .task-card-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  border: none;
+  background: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.app-shell .task-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.app-shell .tasks-reminders-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 32px 48px 32px;
+  max-width: 880px;
+}
+.app-shell .tasks-reminders-add {
+  margin-bottom: 20px;
+}
+.app-shell .tasks-integrations-details {
+  margin-top: 32px;
+}
+.app-shell .tasks-integrations-details summary {
+  cursor: pointer;
+  list-style: none;
+}
+.app-shell .tasks-integrations-details summary::-webkit-details-marker {
+  display: none;
+}
+.app-shell .tasks-integrations-details .integration-grid {
+  margin-top: 12px;
 }
 
 /* ============================================================
