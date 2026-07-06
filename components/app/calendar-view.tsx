@@ -131,7 +131,7 @@ export function CalendarView() {
 
   function eventsForDay(day: Date): Positioned[] {
     const dayKey = localDateKey(day);
-    const raw: Omit<Positioned, "column" | "columns">[] = [];
+    const raw: Omit<Positioned, "column" | "columns" | "stackIndex">[] = [];
 
     for (const s of schedule) {
       if (eventLocalDate(s.start_at) !== dayKey) continue;

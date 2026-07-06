@@ -178,9 +178,10 @@ export function GoalBreakdownSheet({
     setFollowUpAnswers((prev) => ({
       ...prev,
       [questionId]: {
-        selectedOptionId: null,
-        freeText: "",
-        ...prev[questionId],
+        ...(prev[questionId] ?? {
+          selectedOptionId: null,
+          freeText: "",
+        }),
         ...patch,
       },
     }));
