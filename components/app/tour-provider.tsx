@@ -14,6 +14,7 @@ import { PageTour } from "@/components/app/page-tour";
 import {
   pageIdFromPath,
   TOUR_REGISTRY,
+  tourRouteForPage,
   type TourPageId,
 } from "@/lib/tours/registry";
 import {
@@ -21,18 +22,25 @@ import {
   isTourCompleted,
   markAppTourStarted,
   markTourCompleted,
+  peekPendingTour,
   readTourState,
   resetAllTours,
+  setPendingTour,
   shouldAutoStartTour,
   startChain,
   writeTourState,
 } from "@/lib/tours/storage";
+import { seedTourWorkspace } from "@/lib/api/tours";
 
 type TourContextValue = {
   startTour: (pageId: TourPageId, opts?: { force?: boolean }) => void;
   replayTour: (pageId: TourPageId) => void;
   replayAllTours: () => void;
   isTourActive: boolean;
+  tourPageId: TourPageId | null;
+  tourStepIndex: number;
+  demoFollowUpItemId: string | null;
+  setDemoFollowUpItemId: (id: string | null) => void;
 };
 
 const TourContext = createContext<TourContextValue | null>(null);
@@ -59,7 +67,17 @@ export function TourProvider({
 
   const [active, setActive] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
+  const [demoFollowUpItemId, setDemoFollowUpItemId] = useState<string | null>(
+    null,
+  );
   const pendingTourRef = useRef<TourPageId | null>(null);
+  const autoStartedRef = useRef<Set<TourPageId>>(new Set());
+  const activeRef = useRef(false);
+  const workspaceSeededRef = useRef(false);
+
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
 
   const beginTour = useCallback((delay = TOUR_START_DELAY_MS) => {
     const timer = window.setTimeout(() => {
@@ -69,8 +87,24 @@ export function TourProvider({
     return timer;
   }, []);
 
+  const tryAutoStart = useCallback(
+    (
+      id: TourPageId,
+      opts: { welcome?: boolean; force?: boolean },
+      delay = TOUR_START_DELAY_MS,
+    ) => {
+      if (activeRef.current) return null;
+      if (!opts.force && autoStartedRef.current.has(id)) return null;
+      if (!shouldAutoStartTour(id, opts)) return null;
+      autoStartedRef.current.add(id);
+      return beginTour(delay);
+    },
+    [beginTour],
+  );
+
   const queueTour = useCallback((id: TourPageId) => {
     pendingTourRef.current = id;
+    setPendingTour(id);
     setStepIndex(0);
     setActive(false);
   }, []);
@@ -79,10 +113,12 @@ export function TourProvider({
     (id: TourPageId, opts?: { force?: boolean }) => {
       if (pageId !== id) {
         queueTour(id);
-        router.push(TOUR_REGISTRY[id].route);
+        router.push(tourRouteForPage(id));
         return;
       }
       if (opts?.force || !isTourCompleted(id)) {
+        setPendingTour(null);
+        pendingTourRef.current = null;
         beginTour(100);
       }
     },
@@ -94,6 +130,7 @@ export function TourProvider({
       const state = readTourState();
       state.completed[id] = false;
       writeTourState(state);
+      autoStartedRef.current.delete(id);
       startTour(id, { force: true });
     },
     [startTour],
@@ -101,11 +138,13 @@ export function TourProvider({
 
   const replayAllTours = useCallback(() => {
     resetAllTours();
+    autoStartedRef.current.clear();
+    workspaceSeededRef.current = false;
     startChain();
     markAppTourStarted();
     queueTour("today");
     if (pageId === "today") beginTour(100);
-    else router.push("/today?tab=brain-dump");
+    else router.push(tourRouteForPage("today"));
   }, [beginTour, pageId, queueTour, router]);
 
   const handleNavigateTour = useCallback(
@@ -115,17 +154,22 @@ export function TourProvider({
     [queueTour],
   );
 
-  // Activate a queued tour after navigation lands on the target page.
+  // Activate a queued tour after navigation (sessionStorage survives AppShell remount).
   useEffect(() => {
-    if (!pageId || pendingTourRef.current !== pageId) return;
+    if (!pageId) return;
+
+    const pending = peekPendingTour();
+    if (pending !== pageId && pendingTourRef.current !== pageId) return;
+
     pendingTourRef.current = null;
-    const timer = beginTour(100);
+    setPendingTour(null);
+    const timer = beginTour(350);
     return () => window.clearTimeout(timer);
   }, [pageId, beginTour]);
 
   // First-visit / welcome auto-start (onboarding funnel).
   useEffect(() => {
-    if (!pageId || pendingTourRef.current) return;
+    if (!pageId || peekPendingTour()) return;
 
     const welcome = searchParams.get("welcome") === "1";
     const forceTour = searchParams.get("tour") === "1";
@@ -142,16 +186,26 @@ export function TourProvider({
       window.history.replaceState({}, "", url.pathname + url.search);
     }
 
-    const shouldStart = shouldAutoStartTour(pageId, {
-      welcome,
-      force: forceTour,
-    });
-
-    if (shouldStart) {
-      const timer = beginTour();
+    const timer = tryAutoStart(pageId, { welcome, force: forceTour });
+    if (timer != null) {
       return () => window.clearTimeout(timer);
     }
-  }, [pageId, searchParams, beginTour]);
+  }, [pageId, searchParams, tryAutoStart]);
+
+  // Seed demo goal/tasks/reminder when the tasks or goals tour starts.
+  useEffect(() => {
+    if (pageId !== "tasks" && pageId !== "goals") return;
+    const pending = peekPendingTour();
+    if (!active && pending !== pageId && pendingTourRef.current !== pageId) {
+      return;
+    }
+    if (workspaceSeededRef.current) return;
+    workspaceSeededRef.current = true;
+    void seedTourWorkspace().catch((err) => {
+      console.warn("[tour] seed-workspace failed:", err);
+      workspaceSeededRef.current = false;
+    });
+  }, [pageId, active]);
 
   const value = useMemo(
     () => ({
@@ -159,8 +213,20 @@ export function TourProvider({
       replayTour,
       replayAllTours,
       isTourActive: active,
+      tourPageId: pageId,
+      tourStepIndex: stepIndex,
+      demoFollowUpItemId,
+      setDemoFollowUpItemId,
     }),
-    [active, replayAllTours, replayTour, startTour],
+    [
+      active,
+      demoFollowUpItemId,
+      pageId,
+      replayAllTours,
+      replayTour,
+      startTour,
+      stepIndex,
+    ],
   );
 
   const showChainPrompt =

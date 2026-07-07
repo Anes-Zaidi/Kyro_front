@@ -1,46 +1,53 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Lightbulb } from "lucide-react";
 import {
   archiveIdea,
   createIdea,
-  getIdeas,
-  updateIdea,
+  getIdeasBoard,
+  promoteIdea,
+  type IdeaColumn,
 } from "@/lib/api/ideas";
-import type { Idea, IdeaStatus } from "@/lib/api/types";
-
-const STATUS_LABELS: Record<IdeaStatus, string> = {
-  saved: "Saved",
-  exploring: "Exploring",
-  archived: "Archived",
-  promoted: "Promoted",
-};
+import type { Idea } from "@/lib/api/types";
+import { IdeasBoard } from "@/components/app/ideas-board";
+import { IdeaEditSheet } from "@/components/app/idea-edit-sheet";
 
 export function IdeasView() {
+  const [columns, setColumns] = useState<IdeaColumn[]>([]);
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [loading, setLoading] = useState(true);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [saving, setSaving] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
+  const [selectedIdea, setSelectedIdea] = useState<Idea | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
-  async function refresh(showAll = showArchived) {
-    const res = await getIdeas(showAll ? {} : { status: "active" });
+  const reload = useCallback(async () => {
+    const res = await getIdeasBoard();
+    setColumns(res.columns);
     setIdeas(res.ideas);
-  }
+  }, []);
 
   useEffect(() => {
-    getIdeas({ status: "active" })
-      .then((res) => setIdeas(res.ideas))
-      .catch(() => setIdeas([]))
+    getIdeasBoard()
+      .then((res) => {
+        setColumns(res.columns);
+        setIdeas(res.ideas);
+      })
+      .catch(() => {
+        setColumns([]);
+        setIdeas([]);
+      })
       .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
-    if (loading) return;
-    void refresh(showArchived).catch(() => undefined);
-  }, [showArchived, loading]);
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 2800);
+    return () => window.clearTimeout(id);
+  }, [toast]);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -51,6 +58,7 @@ export function IdeasView() {
       const res = await createIdea({
         title: trimmed,
         description: description.trim() || null,
+        column_id: columns[0]?.id,
       });
       setIdeas((prev) => [res.idea, ...prev]);
       setTitle("");
@@ -60,20 +68,25 @@ export function IdeasView() {
     }
   }
 
-  async function setStatus(idea: Idea, status: IdeaStatus) {
-    const res = await updateIdea(idea.id, { status });
-    if (status === "archived" && !showArchived) {
-      setIdeas((prev) => prev.filter((i) => i.id !== idea.id));
-    } else {
-      setIdeas((prev) =>
-        prev.map((i) => (i.id === idea.id ? res.idea : i)),
-      );
-    }
-  }
-
   async function handleArchive(idea: Idea) {
     await archiveIdea(idea.id);
     setIdeas((prev) => prev.filter((i) => i.id !== idea.id));
+  }
+
+  async function handlePromoteGoal(idea: Idea) {
+    const res = await promoteIdea(idea.id, { target: "goal" });
+    setIdeas((prev) =>
+      prev.map((i) => (i.id === idea.id ? res.idea : i)),
+    );
+    setToast("Idea promoted to a goal.");
+  }
+
+  async function handlePromoteTask(idea: Idea) {
+    const res = await promoteIdea(idea.id, { target: "task", goal_id: null });
+    setIdeas((prev) =>
+      prev.map((i) => (i.id === idea.id ? res.idea : i)),
+    );
+    setToast("Idea promoted to a task in Inbox.");
   }
 
   if (loading) {
@@ -88,118 +101,84 @@ export function IdeasView() {
 
   return (
     <div className="page-scroll">
-      <div className="page-inner ideas-page">
-        <div className="ideas-head">
-          <div className="ideas-head-icon">
-            <Lightbulb className="size-5" />
+      <div className="page-inner ideas-page max-w-none px-0 pb-0 pt-0">
+        <div className="px-8 pt-8">
+          <div className="ideas-head">
+            <div className="ideas-head-icon">
+              <Lightbulb className="size-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1 className="page-title">Ideas</h1>
+              <p className="page-caption">
+                Build your own columns — drag ideas between them or promote to
+                goals and tasks.
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="page-title">Ideas</h1>
-            <p className="page-caption">
-              Things you want to explore later — from brain dumps or added here.
-            </p>
+
+          <form className="ideas-add mt-6" onSubmit={(e) => void handleCreate(e)}>
+            <input
+              className="ideas-add-title"
+              placeholder="New idea title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+            <textarea
+              className="ideas-add-desc"
+              placeholder="Optional notes"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+            <div className="ideas-add-foot">
+              <button
+                type="submit"
+                className="gcal-btn"
+                disabled={saving || !title.trim() || columns.length === 0}
+              >
+                {saving ? "Adding…" : "Add idea"}
+              </button>
+            </div>
+          </form>
+
+          <div className="ideas-toolbar mt-4">
+            <input
+              type="search"
+              className="w-full min-w-0 max-w-[280px] rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-[13px] outline-none focus:border-[var(--amber)]"
+              placeholder="Search ideas…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
           </div>
         </div>
 
-        <form className="ideas-add" onSubmit={(e) => void handleCreate(e)}>
-          <input
-            className="ideas-add-title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Idea title"
-            aria-label="Idea title"
-          />
-          <textarea
-            className="ideas-add-desc"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Optional notes — why it interests you, links, context…"
-            rows={3}
-          />
-          <div className="ideas-add-foot">
-            <button
-              type="submit"
-              className="bd-btn"
-              disabled={saving || !title.trim()}
-            >
-              {saving ? "Saving…" : "Add idea"}
-            </button>
-          </div>
-        </form>
+        <IdeasBoard
+          columns={columns}
+          ideas={ideas}
+          searchQuery={searchQuery}
+          onColumnsChange={setColumns}
+          onIdeasChange={setIdeas}
+          onEdit={setSelectedIdea}
+          onPromoteGoal={(idea) => void handlePromoteGoal(idea)}
+          onPromoteTask={(idea) => void handlePromoteTask(idea)}
+          onArchive={(idea) => void handleArchive(idea)}
+          onReload={() => void reload()}
+          onError={setToast}
+        />
 
-        <div className="ideas-toolbar">
-          <button
-            type="button"
-            className={`chip${showArchived ? "" : " active"}`}
-            onClick={() => setShowArchived(false)}
-          >
-            Active
-          </button>
-          <button
-            type="button"
-            className={`chip${showArchived ? " active" : ""}`}
-            onClick={() => setShowArchived(true)}
-          >
-            All
-          </button>
-        </div>
+        {toast ? <p className="app-feedback-toast">{toast}</p> : null}
 
-        {ideas.length === 0 ? (
-          <p className="context-empty">
-            {showArchived
-              ? "No ideas yet. Add one above or save from a brain dump."
-              : "Nothing saved yet. Unload a thought or add an idea here."}
-          </p>
-        ) : (
-          <ul className="ideas-list">
-            {ideas.map((idea) => (
-              <li key={idea.id} className="ideas-card">
-                <div className="ideas-card-main">
-                  <h2 className="ideas-card-title">{idea.title}</h2>
-                  {idea.description ? (
-                    <p className="ideas-card-desc">{idea.description}</p>
-                  ) : null}
-                  <div className="ideas-card-meta">
-                    <span className={`ideas-status ideas-status-${idea.status}`}>
-                      {STATUS_LABELS[idea.status]}
-                    </span>
-                    {idea.source === "brain_dump" ? (
-                      <span className="ideas-source">From unload</span>
-                    ) : null}
-                  </div>
-                </div>
-                <div className="ideas-card-actions">
-                  {idea.status === "saved" ? (
-                    <button
-                      type="button"
-                      className="bd-item-btn ghost"
-                      onClick={() => void setStatus(idea, "exploring")}
-                    >
-                      Exploring
-                    </button>
-                  ) : idea.status === "exploring" ? (
-                    <button
-                      type="button"
-                      className="bd-item-btn ghost"
-                      onClick={() => void setStatus(idea, "saved")}
-                    >
-                      Mark saved
-                    </button>
-                  ) : null}
-                  {idea.status !== "archived" ? (
-                    <button
-                      type="button"
-                      className="bd-item-btn ghost"
-                      onClick={() => void handleArchive(idea)}
-                    >
-                      Archive
-                    </button>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+        <IdeaEditSheet
+          idea={selectedIdea}
+          open={selectedIdea !== null}
+          onOpenChange={(open) => {
+            if (!open) setSelectedIdea(null);
+          }}
+          onSaved={(idea) => {
+            setIdeas((prev) =>
+              prev.map((i) => (i.id === idea.id ? idea : i)),
+            );
+          }}
+        />
       </div>
     </div>
   );

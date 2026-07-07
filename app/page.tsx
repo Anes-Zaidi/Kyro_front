@@ -8,18 +8,9 @@ import { PricingSection } from "@/components/landing/pricing-section";
 import { Testimonial } from "@/components/landing/testimonial";
 import { CtaFooter } from "@/components/landing/cta-footer";
 import { SmoothScroll } from "@/components/smooth-scroll";
-import { resolvePostAuthDestination } from "@/lib/auth/post-auth";
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import { LAUNCH_FREE_PERIOD } from "@/lib/launch-config";
 
-export default async function Home() {
-  const supabase = await createClient();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
-
-
+export default function Home() {
   return (
     <div className="min-h-full bg-bg">
       <SmoothScroll />
@@ -32,13 +23,15 @@ export default async function Home() {
         <div id="how" className="scroll-mt-20">
           <FeatureAdaptiveSchedule />
         </div>
-        <FeatureIntegrations />
+        {/* <FeatureIntegrations /> */}
         <div id="progress" className="scroll-mt-20">
           <FeatureProgress />
         </div>
-        <div id="pricing" className="scroll-mt-20">
-          <PricingSection showHeading />
-        </div>
+        {!LAUNCH_FREE_PERIOD && (
+          <div id="pricing" className="scroll-mt-20">
+            <PricingSection showHeading />
+          </div>
+        )}
         <Testimonial />
         <CtaFooter />
       </main>

@@ -7,11 +7,13 @@ import { getProfile, updateProfile } from "@/lib/api/profile";
 import { getBillingStatus, getCreditStatus, type CreditStatus } from "@/lib/api/billing";
 import { getIntegrationStatus } from "@/lib/api/integrations";
 import type { IntegrationStatus, PlanningMode, Profile } from "@/lib/api/types";
+import { LAUNCH_FREE_PERIOD, launchSettingsPlanCopy, LAUNCH_MONTHLY_CREDITS } from "@/lib/launch-config";
 import { PLANS, formatPrice } from "@/lib/pricing";
-import { FREE_MONTHLY_CREDITS, formatCreditsRemaining } from "@/lib/credits";
+import { formatCreditsRemaining } from "@/lib/credits";
 import { createClient } from "@/lib/supabase/client";
 import { ProCheckoutButton } from "@/components/billing/pro-checkout-button";
 import { ManageSubscriptionButton } from "@/components/billing/manage-subscription-button";
+import { EarlyAccessBanner } from "@/components/billing/early-access-banner";
 import { GoogleCalendarCard } from "./google-calendar-card";
 import { NotificationSettings } from "./notification-settings";
 import { SettingsToursSection } from "./settings-tours-section";
@@ -219,46 +221,68 @@ export function SettingsView() {
 
         <section id="plan" className="settings-block">
           <div className="settings-block-head">
-            <div className="settings-block-title">Your plan</div>
+            <div className="settings-block-title">
+              {LAUNCH_FREE_PERIOD ? "Launch period" : "Your plan"}
+            </div>
             <div className="settings-block-caption">
-              {profile?.subscription_tier === "pro" ? "You’re on Kyro Pro" : "You’re on the Free plan"}
+              {LAUNCH_FREE_PERIOD
+                ? launchSettingsPlanCopy()
+                : profile?.subscription_tier === "pro"
+                  ? "You’re on Kyro Pro"
+                  : "You’re on the Free plan"}
             </div>
           </div>
-          <div className="tour-replay-row">
-            <div>
-              <div className="tour-replay-label">
-                {profile?.subscription_tier === "pro" ? PLANS.pro.name : PLANS.free.name}
-              </div>
-              <div className="tour-replay-status">
-                {profile?.subscription_status === "trialing"
-                  ? "Trial active"
-                  : profile?.subscription_tier === "pro"
-                    ? `${formatPrice(PLANS.pro.monthlyPrice)}/month`
-                    : "No charge"}
+          {LAUNCH_FREE_PERIOD ? (
+            <div className="tour-replay-row">
+              <div>
+                <div className="tour-replay-label">Kyro launch</div>
+                <div className="tour-replay-status">
+                  Free · {LAUNCH_MONTHLY_CREDITS} credits/month · Paid plans coming soon
+                </div>
               </div>
             </div>
-            {profile?.subscription_tier !== "pro" ? (
-              <ProCheckoutButton className="gcal-btn">Upgrade to Pro</ProCheckoutButton>
-            ) : profile?.billing_customer_id ? (
-              <ManageSubscriptionButton className="gcal-btn ghost" />
-            ) : (
-              <Link href="/pricing?upgrade=1" className="gcal-btn ghost">View plan</Link>
-            )}
-          </div>
+          ) : (
+            <>
+              <div className="tour-replay-row">
+                <div>
+                  <div className="tour-replay-label">
+                    {profile?.subscription_tier === "pro" ? PLANS.pro.name : PLANS.free.name}
+                  </div>
+                  <div className="tour-replay-status">
+                    {profile?.subscription_status === "trialing"
+                      ? "Trial active · Early Access"
+                      : profile?.subscription_tier === "pro"
+                        ? profile.billing_interval === "annual"
+                          ? `${formatPrice(PLANS.pro.annualPrice)}/yr Early Access`
+                          : `${formatPrice(PLANS.pro.monthlyPrice)}/mo Early Access`
+                        : "No charge"}
+                  </div>
+                </div>
+                {profile?.subscription_tier !== "pro" ? (
+                  <ProCheckoutButton className="gcal-btn">Upgrade to Pro</ProCheckoutButton>
+                ) : profile?.billing_customer_id ? (
+                  <ManageSubscriptionButton className="gcal-btn ghost" />
+                ) : (
+                  <Link href="/pricing?upgrade=1" className="gcal-btn ghost">View plan</Link>
+                )}
+              </div>
+              {profile?.subscription_tier !== "pro" && (
+                <EarlyAccessBanner compact className="mt-3" />
+              )}
+            </>
+          )}
           <div className="tour-replay-row" style={{ marginTop: 12 }}>
             <div>
               <div className="tour-replay-label">AI credits</div>
               <div className="tour-replay-status">
-                {credits?.unlimited
-                  ? "Unlimited this month"
-                  : credits
-                    ? `${credits.used} of ${credits.allowance ?? FREE_MONTHLY_CREDITS} used · ${formatCreditsRemaining(credits.remaining, false)}`
-                    : "Loading…"}
+                {credits
+                  ? `${credits.used} of ${credits.allowance} used · ${formatCreditsRemaining(credits.remaining)}`
+                  : "Loading…"}
               </div>
             </div>
-            {profile?.subscription_tier !== "pro" ? (
+            {!LAUNCH_FREE_PERIOD && profile?.subscription_tier !== "pro" ? (
               <Link href="/pricing?upgrade=1" className="gcal-btn ghost">
-                Get unlimited
+                Get 500/mo
               </Link>
             ) : null}
           </div>
@@ -351,9 +375,13 @@ export function SettingsView() {
                   </select>
                 </div>
               )}
-              {!isPro && (
+              {!isPro && !LAUNCH_FREE_PERIOD && (
                 <p className="settings-block-caption" style={{ marginTop: 8 }}>
-                  <Link href="/pricing?upgrade=1">Upgrade to Pro</Link> for weekly planning.
+                  <Link href="/pricing?upgrade=1">
+                    Upgrade to Pro Early Access
+                  </Link>{" "}
+                  from {formatPrice(PLANS.pro.monthlyPrice)}/mo for weekly planning
+                  and 500 AI credits.
                 </p>
               )}
             </>

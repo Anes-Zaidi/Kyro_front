@@ -84,7 +84,12 @@ export function TaskCard({
         className="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-1.5 border-none bg-transparent p-0 text-left"
         onClick={() => onSelect(task)}
       >
-        <span className="text-sm font-semibold leading-snug text-[var(--ink)]">
+        <span
+          className={cn(
+            "text-sm font-semibold leading-snug text-[var(--ink)]",
+            done && "text-[var(--ink-faint)] line-through",
+          )}
+        >
           {task.title}
         </span>
         <div className="flex flex-wrap gap-1">
@@ -120,7 +125,14 @@ export function TaskCardOverlay({ task }: { task: GoalTask }) {
         done && "opacity-60",
       )}
     >
-      <span className="text-sm font-semibold text-[var(--ink)]">{task.title}</span>
+      <span
+        className={cn(
+          "text-sm font-semibold text-[var(--ink)]",
+          done && "text-[var(--ink-faint)] line-through",
+        )}
+      >
+        {task.title}
+      </span>
     </div>
   );
 }

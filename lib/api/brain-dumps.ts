@@ -1,5 +1,13 @@
 import { apiFetch } from "./client";
-import type { BrainDump, BrainDumpItem } from "./types";
+import type { BrainDump, BrainDumpItem, BrainDumpClassification } from "./types";
+
+export type BrainDumpItemPatch = {
+  content?: string;
+  suggested_title?: string;
+  classification?: BrainDumpClassification;
+  suggested_goal_id?: string | null;
+  suggest_reminder_at?: string | null;
+};
 
 export function getBrainDumps(date?: string) {
   const query = date ? `?date=${encodeURIComponent(date)}` : "";
@@ -22,7 +30,7 @@ export function retryBrainDumpClassification(brainDumpId: string) {
 
 export function confirmBrainDumpItem(
   itemId: string,
-  opts?: { goal_id?: string },
+  opts?: { goal_id?: string | null },
 ) {
   return apiFetch<{ item: BrainDumpItem }>(
     `/api/brain-dumps/items/${itemId}/confirm`,
@@ -40,10 +48,7 @@ export function dismissBrainDumpItem(itemId: string) {
   );
 }
 
-export function patchBrainDumpItem(
-  itemId: string,
-  patch: { content?: string; suggested_title?: string },
-) {
+export function patchBrainDumpItem(itemId: string, patch: BrainDumpItemPatch) {
   return apiFetch<{ item: BrainDumpItem }>(
     `/api/brain-dumps/items/${itemId}`,
     {

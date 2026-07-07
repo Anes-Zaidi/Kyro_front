@@ -13,6 +13,8 @@ import type { Goal, LifeArea, Milestone, Task } from "@/lib/api/types";
 import { FieldHint, FieldLabel } from "@/components/app/field-hint";
 import { GoalEditDialog } from "@/components/app/goal-edit-dialog";
 import { GoalBreakdownSheet } from "@/components/app/goal-breakdown-sheet";
+import { useTourOptional } from "@/components/app/tour-provider";
+import { TOUR_DEMO_GOAL_TITLE } from "@/lib/tours/demo-fixtures";
 import {
   formatDateOnly,
   formatScheduleWhen,
@@ -35,6 +37,7 @@ function canOfferBreakdown(goal: Goal): boolean {
 }
 
 export function GoalsView() {
+  const tour = useTourOptional();
   const [goals, setGoals] = useState<Goal[]>([]);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
@@ -200,6 +203,20 @@ export function GoalsView() {
     setBreakdownGoal(goal);
     setPendingBreakdownGoalId(null);
   }
+
+  useEffect(() => {
+    if (
+      !tour?.isTourActive ||
+      tour.tourPageId !== "goals" ||
+      tour.tourStepIndex !== 1
+    ) {
+      return;
+    }
+    const demo = goals.find((g) => g.title === TOUR_DEMO_GOAL_TITLE);
+    if (demo && canOfferBreakdown(demo)) {
+      openBreakdown(demo);
+    }
+  }, [tour?.isTourActive, tour?.tourPageId, tour?.tourStepIndex, goals]);
 
   return (
     <div className="page-scroll">
@@ -370,7 +387,14 @@ export function GoalsView() {
                   {canOfferBreakdown(goal) &&
                     !showBreakdownCta &&
                     taskGoalId !== goal.id && (
-                      <div className="goal-card-actions" data-tour="goals-breakdown">
+                      <div
+                        className="goal-card-actions"
+                        data-tour={
+                          goal.title === TOUR_DEMO_GOAL_TITLE
+                            ? "goals-breakdown"
+                            : undefined
+                        }
+                      >
                         <button
                           type="button"
                           className="goal-breakdown-link"

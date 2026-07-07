@@ -67,16 +67,27 @@ export function MicButton({
   disabled,
   className,
 }: MicButtonProps) {
-  const [supported, setSupported] = useState(false);
+  const [hasRecognition, setHasRecognition] = useState(false);
+  const [hasMic, setHasMic] = useState(false);
   const [listening, setListening] = useState(false);
   const [errorHint, setErrorHint] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function clearSilenceTimer() {
     if (silenceTimerRef.current) {
       clearTimeout(silenceTimerRef.current);
       silenceTimerRef.current = null;
+    }
+  }
+
+  function stopStream() {
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) {
+        track.stop();
+      }
+      streamRef.current = null;
     }
   }
 
@@ -91,13 +102,16 @@ export function MicButton({
     clearSilenceTimer();
     setListening(false);
     recognitionRef.current = null;
+    stopStream();
   }
 
   useEffect(() => {
-    setSupported(getRecognitionCtor() !== null && hasMediaDevices());
+    setHasRecognition(getRecognitionCtor() !== null);
+    setHasMic(hasMediaDevices());
     return () => {
       clearSilenceTimer();
       recognitionRef.current?.stop();
+      stopStream();
     };
   }, []);
 
@@ -105,17 +119,21 @@ export function MicButton({
     setErrorHint(null);
 
     const Ctor = getRecognitionCtor();
-    if (!Ctor || !hasMediaDevices()) {
-      setErrorHint("Dictation is not supported in this browser.");
+    if (!Ctor) {
+      setErrorHint("Dictation works in Chrome or Edge.");
+      return;
+    }
+    if (!hasMediaDevices()) {
+      setErrorHint("No microphone API in this browser.");
       return;
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      for (const track of stream.getTracks()) {
-        track.stop();
-      }
-    } catch {
+      streamRef.current = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+      });
+    } catch (err) {
+      console.warn("[mic] getUserMedia failed:", err);
       setErrorHint("Microphone access denied — check browser settings.");
       return;
     }
@@ -151,6 +169,7 @@ export function MicButton({
     };
 
     recognition.onerror = (event) => {
+      console.warn("[mic] recognition error:", event.error);
       setErrorHint(speechErrorMessage(event.error));
       resetListening();
     };
@@ -159,7 +178,8 @@ export function MicButton({
 
     try {
       recognition.start();
-    } catch {
+    } catch (err) {
+      console.warn("[mic] recognition.start failed:", err);
       setErrorHint("Could not start dictation. Try again.");
       resetListening();
     }
@@ -174,35 +194,46 @@ export function MicButton({
     void startListening();
   }
 
+  const supported = hasRecognition && hasMic;
+
   if (!supported) {
     return (
-      <button
-        type="button"
-        className={`mic-btn mic-btn-disabled${className ? ` ${className}` : ""}`}
-        disabled
-        aria-label="Dictation not supported"
-        title="Dictation is not supported in this browser"
-      >
-        <Mic />
-      </button>
+      <div className="mic-btn-wrap">
+        <button
+          type="button"
+          className={`mic-btn mic-btn-disabled${className ? ` ${className}` : ""}`}
+          disabled
+          aria-label="Dictation not supported"
+        >
+          <Mic />
+        </button>
+        <p className="mic-btn-error">
+          {!hasRecognition
+            ? "Dictation works in Chrome or Edge."
+            : "Microphone not available in this browser."}
+        </p>
+      </div>
     );
   }
 
-  const title = errorHint ?? (listening ? "Stop dictation" : "Dictate");
+  const title = listening ? "Stop dictation" : "Dictate";
 
   return (
-    <button
-      type="button"
-      className={`mic-btn${listening ? " listening" : ""}${
-        className ? ` ${className}` : ""
-      }`}
-      onClick={toggle}
-      disabled={disabled}
-      aria-label={listening ? "Stop dictation" : "Start dictation"}
-      aria-pressed={listening}
-      title={title}
-    >
-      <Mic />
-    </button>
+    <div className="mic-btn-wrap">
+      <button
+        type="button"
+        className={`mic-btn${listening ? " listening" : ""}${
+          className ? ` ${className}` : ""
+        }`}
+        onClick={toggle}
+        disabled={disabled}
+        aria-label={listening ? "Stop dictation" : "Start dictation"}
+        aria-pressed={listening}
+        title={title}
+      >
+        <Mic />
+      </button>
+      {errorHint ? <p className="mic-btn-error">{errorHint}</p> : null}
+    </div>
   );
 }

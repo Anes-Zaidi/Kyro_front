@@ -1,13 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import {
   confirmBrainDumpItem,
   dismissBrainDumpItem,
 } from "@/lib/api/brain-dumps";
+import {
+  BrainDumpItemEditDialog,
+  NO_GOAL_VALUE,
+} from "@/components/app/brain-dump-item-edit-dialog";
+import { ApiError } from "@/lib/api/client";
 import { formatScheduleWhen } from "@/lib/dates";
+import { TOUR_FOLLOW_UP_TITLE, TOUR_ITEM_FOLLOW_UP } from "@/lib/tours/demo-fixtures";
 import type {
   BrainDumpClassification,
   BrainDumpItem,
@@ -42,6 +48,7 @@ type BrainDumpItemRowProps = {
   item: BrainDumpItem;
   goals: Goal[];
   inboxGoalId?: string | null;
+  tourFollowUpItemId?: string | null;
   onUpdated: (item: BrainDumpItem) => void;
 };
 
@@ -84,25 +91,52 @@ export function BrainDumpItemRow({
   item,
   goals,
   inboxGoalId,
+  tourFollowUpItemId,
   onUpdated,
 }: BrainDumpItemRowProps) {
   const [busy, setBusy] = useState(false);
-  const [goalId, setGoalId] = useState(
-    item.suggested_goal_id ?? inboxGoalId ?? goals[0]?.id ?? "",
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [tourDeadlineChoice, setTourDeadlineChoice] = useState<string | null>(
+    null,
   );
+  const [goalId, setGoalId] = useState(
+    item.suggested_goal_id ?? NO_GOAL_VALUE,
+  );
+  const [editOpen, setEditOpen] = useState(false);
   const isLegacy = item.id.startsWith("legacy-");
+
+  useEffect(() => {
+    setGoalId(item.suggested_goal_id ?? NO_GOAL_VALUE);
+  }, [item.id, item.suggested_goal_id]);
   const title = item.suggested_title?.trim() || item.content.trim();
   const href = entityHref(item);
   const linkLabel = entityLinkLabel(item);
+  const showTourFollowUp =
+    tourFollowUpItemId === item.id ||
+    (tourFollowUpItemId == null &&
+      item.suggested_title === TOUR_FOLLOW_UP_TITLE &&
+      item.action_status === "pending");
 
   async function handleConfirm() {
     if (isLegacy || busy) return;
     setBusy(true);
+    setActionError(null);
     try {
       const res = await confirmBrainDumpItem(item.id, {
-        goal_id: item.classification === "task" ? goalId : undefined,
+        goal_id:
+          item.classification === "task"
+            ? goalId === NO_GOAL_VALUE
+              ? null
+              : goalId
+            : undefined,
       });
       onUpdated(res.item);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not save this item. Try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -111,9 +145,16 @@ export function BrainDumpItemRow({
   async function handleDismiss() {
     if (isLegacy || busy) return;
     setBusy(true);
+    setActionError(null);
     try {
       const res = await dismissBrainDumpItem(item.id);
       onUpdated(res.item);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not dismiss this item. Try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -164,13 +205,84 @@ export function BrainDumpItemRow({
     );
   }
 
-  if (item.action_status === "pending" && !isLegacy) {
+  if (item.action_status === "failed" && !isLegacy) {
     return (
       <div className="bd-item-row pending">
         <div className="bd-item-row-main">
           <p className="bd-item-row-text">{title}</p>
+          <p className="bd-item-row-reason">
+            Kyro could not file this item. Try confirming again or dismiss it.
+          </p>
+          <div className="bd-item-actions">
+            <button
+              type="button"
+              className="bd-item-btn primary"
+              onClick={() => void handleConfirm()}
+              disabled={busy}
+            >
+              {busy ? (
+                <>
+                  <Loader2 className="bd-spin" /> Retrying…
+                </>
+              ) : (
+                "Try again"
+              )}
+            </button>
+            <button
+              type="button"
+              className="bd-item-btn ghost"
+              onClick={() => void handleDismiss()}
+              disabled={busy}
+            >
+              Dismiss
+            </button>
+          </div>
+          {actionError ? (
+            <p className="bd-item-row-error">{actionError}</p>
+          ) : null}
+        </div>
+        <span className={classificationBadge(item.classification)}>
+          {BADGE_LABELS[item.classification]}
+        </span>
+      </div>
+    );
+  }
+
+  if (item.action_status === "pending" && !isLegacy) {
+    return (
+      <div
+        className="bd-item-row pending"
+        data-tour={showTourFollowUp ? "brain-dump-follow-up" : undefined}
+      >
+        <div className="bd-item-row-main">
+          <p className="bd-item-row-text">{title}</p>
           {item.reasoning ? (
             <p className="bd-item-row-reason">{item.reasoning}</p>
+          ) : null}
+
+          {showTourFollowUp ? (
+            <div className="bd-tour-follow-up">
+              <p className="bd-item-row-reason">{TOUR_ITEM_FOLLOW_UP.prompt}</p>
+              <div className="goal-area-chips">
+                {TOUR_ITEM_FOLLOW_UP.options.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    className={`goal-area-chip${
+                      tourDeadlineChoice === option.id ? " selected" : ""
+                    }`}
+                    onClick={() =>
+                      setTourDeadlineChoice(
+                        tourDeadlineChoice === option.id ? null : option.id,
+                      )
+                    }
+                    disabled={busy}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           ) : null}
 
           {item.suggest_reminder_at &&
@@ -182,7 +294,7 @@ export function BrainDumpItemRow({
             </p>
           ) : null}
 
-          {item.classification === "task" && goals.length > 0 ? (
+          {item.classification === "task" ? (
             <label className="bd-item-goal-label">
               Goal
               <select
@@ -191,6 +303,7 @@ export function BrainDumpItemRow({
                 onChange={(e) => setGoalId(e.target.value)}
                 disabled={busy}
               >
+                <option value={NO_GOAL_VALUE}>No goal (general task)</option>
                 {goals.map((goal) => (
                   <option key={goal.id} value={goal.id}>
                     {goal.title}
@@ -199,10 +312,10 @@ export function BrainDumpItemRow({
                 ))}
               </select>
             </label>
-          ) : item.classification === "task" ? (
-            <p className="bd-item-row-reason">
-              Will be added to your Inbox goal.
-            </p>
+          ) : null}
+
+          {actionError ? (
+            <p className="bd-item-row-error">{actionError}</p>
           ) : null}
 
           <div className="bd-item-actions">
@@ -212,7 +325,7 @@ export function BrainDumpItemRow({
               onClick={() => void handleConfirm()}
               disabled={
                 busy ||
-                (item.classification === "task" && goals.length > 0 && !goalId)
+                (showTourFollowUp && !tourDeadlineChoice)
               }
             >
               {busy ? (
@@ -234,6 +347,14 @@ export function BrainDumpItemRow({
             <button
               type="button"
               className="bd-item-btn ghost"
+              onClick={() => setEditOpen(true)}
+              disabled={busy}
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              className="bd-item-btn ghost"
               onClick={() => void handleDismiss()}
               disabled={busy}
             >
@@ -244,6 +365,14 @@ export function BrainDumpItemRow({
         <span className={classificationBadge(item.classification)}>
           {BADGE_LABELS[item.classification]}
         </span>
+        <BrainDumpItemEditDialog
+          item={item}
+          goals={goals}
+          inboxGoalId={inboxGoalId}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          onSaved={onUpdated}
+        />
       </div>
     );
   }

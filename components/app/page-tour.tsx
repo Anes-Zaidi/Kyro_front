@@ -7,6 +7,7 @@ import { KyroStar } from "@/components/kyro-logo";
 import {
   getChainNext,
   TOUR_REGISTRY,
+  tourRouteForPage,
   type TourPageId,
   type TourStepSide,
 } from "@/lib/tours/registry";
@@ -40,7 +41,37 @@ function getAnchorElement(anchor: string): HTMLElement | null {
 }
 
 function getAnchorRect(anchor: string): DOMRect | null {
-  return getAnchorElement(anchor)?.getBoundingClientRect() ?? null;
+  const rect = getAnchorElement(anchor)?.getBoundingClientRect() ?? null;
+  if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+  return rect;
+}
+
+function waitForAnchorVisible(
+  anchor: string,
+  callback: () => void,
+  maxMs = 1500,
+): () => void {
+  let cancelled = false;
+  const started = Date.now();
+
+  const tick = () => {
+    if (cancelled) return;
+    const rect = getAnchorRect(anchor);
+    if (rect) {
+      callback();
+      return;
+    }
+    if (Date.now() - started >= maxMs) {
+      callback();
+      return;
+    }
+    requestAnimationFrame(tick);
+  };
+
+  requestAnimationFrame(tick);
+  return () => {
+    cancelled = true;
+  };
 }
 
 function scrollAnchorIntoView(el: HTMLElement, reducedMotion: boolean) {
@@ -219,41 +250,47 @@ export function PageTour({
   useEffect(() => {
     if (!active || !step) return;
 
-    if (pageId === "today") {
-      if (step.anchor === "unload-composer") {
-        router.replace("/today?tab=brain-dump", { scroll: false });
-      } else if (
-        step.anchor === "today-chat" ||
-        step.anchor === "today-context"
-      ) {
-        router.replace("/today?tab=plan", { scroll: false });
-      }
-    }
-
-    const el = getAnchorElement(step.anchor);
     let scrollCleanup = () => {};
+    let anchorCleanup = () => {};
 
-    if (el) {
-      scrollAnchorIntoView(el, reducedMotion);
-      scrollCleanup = waitForScrollSettle(el, reducedMotion, refreshRect);
-    } else {
-      refreshRect();
-    }
+    const bindAnchor = () => {
+      const el = getAnchorElement(step.anchor);
+      if (el) {
+        scrollAnchorIntoView(el, reducedMotion);
+        scrollCleanup = waitForScrollSettle(el, reducedMotion, refreshRect);
+      } else {
+        refreshRect();
+      }
+    };
+
+    anchorCleanup = waitForAnchorVisible(step.anchor, bindAnchor);
 
     const onLayout = () => refreshRect();
     window.addEventListener("resize", onLayout);
     window.addEventListener("scroll", onLayout, true);
 
+    const el = getAnchorElement(step.anchor);
     const observer = el ? new ResizeObserver(onLayout) : null;
     if (el && observer) observer.observe(el);
 
     return () => {
+      anchorCleanup();
       scrollCleanup();
       window.removeEventListener("resize", onLayout);
       window.removeEventListener("scroll", onLayout, true);
       observer?.disconnect();
     };
-  }, [active, step, stepIndex, refreshRect, reducedMotion, pageId, router]);
+  }, [active, step, stepIndex, refreshRect, reducedMotion]);
+
+  // Ensure Today tour stays on Unload tab once when tour opens.
+  useEffect(() => {
+    if (!active || pageId !== "today") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "brain-dump" || params.get("tab") === "unload") {
+      return;
+    }
+    router.replace("/today?tab=brain-dump", { scroll: false });
+  }, [active, pageId, router]);
 
   if (!mounted || !active || !step || !tour) return null;
 
@@ -284,7 +321,7 @@ export function PageTour({
 
   function goToTourPage(nextPageId: TourPageId) {
     onNavigateTour?.(nextPageId);
-    router.push(TOUR_REGISTRY[nextPageId].route);
+    router.push(tourRouteForPage(nextPageId));
   }
 
   function handleShowMeAround() {
@@ -313,7 +350,7 @@ export function PageTour({
 
   const body =
     pageId === "today" && stepIndex === 0 && firstName
-      ? "This is your home base. Tell me what's changed and I'll adjust your day."
+      ? "This is your home base. Unload what's on your mind — Kyro will sort it and ask you to confirm."
       : step.body;
 
   const content = (

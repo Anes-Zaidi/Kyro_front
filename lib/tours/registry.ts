@@ -25,7 +25,8 @@ export type TourDefinition = {
 
 export const TOUR_CHAIN: TourPageId[] = [
   "today",
-  "calendar",
+  // v1.1: calendar tour
+  // "calendar",
   "tasks",
   "goals",
   "me",
@@ -37,7 +38,7 @@ export const TOUR_REGISTRY: Record<TourPageId, TourDefinition> = {
     pageId: "today",
     route: "/today",
     label: "Home",
-    chainNext: "calendar",
+    chainNext: "tasks",
     steps: [
       {
         anchor: "unload-composer",
@@ -46,21 +47,27 @@ export const TOUR_REGISTRY: Record<TourPageId, TourDefinition> = {
         side: "bottom",
       },
       {
-        anchor: "today-chat",
-        title: "Plan & schedule",
-        body: "Tell Kyro what changed and adjust today's plan. Your schedule lives on the right.",
+        anchor: "unload-composer",
+        title: "Watch Kyro sort it",
+        body: "Here’s what an unload might look like — Kyro reads the mess and suggests where each piece belongs.",
+        side: "bottom",
+      },
+      {
+        anchor: "brain-dump-items",
+        title: "Review and confirm",
+        body: "Each item gets a label — task, idea, goal, reminder, or journal. Confirm what you want to keep.",
         side: "top",
       },
       {
-        anchor: "today-context",
-        title: "Your schedule",
-        body: "See timed blocks and priorities. Check things off as you go.",
-        side: "left",
+        anchor: "brain-dump-follow-up",
+        title: "Quick clarifier",
+        body: "Sometimes Kyro asks one follow-up before filing — like when a task should happen.",
+        side: "top",
       },
       {
         anchor: "today-tabs",
-        title: "Unload, plan, reflect",
-        body: "Unload captures thoughts, Plan & schedule shapes your day, Journal is for reflection.",
+        title: "Unload and reflect",
+        body: "Unload captures what’s on your mind. Journal is for private reflection when you want it.",
         side: "bottom",
       },
     ],
@@ -100,20 +107,20 @@ export const TOUR_REGISTRY: Record<TourPageId, TourDefinition> = {
       {
         anchor: "tasks-inbox",
         title: "Inbox",
-        body: "Drop quick tasks here — drag them into a goal milestone when you're ready to organize.",
+        body: "Quick captures land here first — drag them into a goal milestone when you're ready.",
         side: "right",
+      },
+      {
+        anchor: "tasks-reminders-tab",
+        title: "Reminders",
+        body: "Time-based items live here. Kyro can email you when they're due — check Settings → Notifications.",
+        side: "bottom",
       },
       {
         anchor: "tasks-list",
         title: "Goal swimlanes",
         body: "Each goal has milestone columns. Tasks live on the milestone they belong to.",
         side: "top",
-      },
-      {
-        anchor: "tasks-add",
-        title: "Add a task",
-        body: "Use + Add task in Inbox or any milestone column. Drag cards between columns to reorganize.",
-        side: "left",
       },
     ],
   },
@@ -132,7 +139,7 @@ export const TOUR_REGISTRY: Record<TourPageId, TourDefinition> = {
       {
         anchor: "goals-breakdown",
         title: "AI breakdown",
-        body: "Let Kyro break a goal into milestones and tasks with one click.",
+        body: "Try breakdown on the demo goal — Kyro asks a few follow-ups, then creates milestones and tasks.",
         side: "left",
       },
       {
@@ -207,4 +214,16 @@ export function pageIdFromPath(pathname: string): TourPageId | null {
 
 export function getChainNext(pageId: TourPageId): TourPageId | null {
   return TOUR_REGISTRY[pageId].chainNext ?? null;
+}
+
+/** Route (+ query) to open before starting a page tour. */
+export function tourRouteForPage(pageId: TourPageId): string {
+  switch (pageId) {
+    case "today":
+      return "/today?tab=brain-dump";
+    case "tasks":
+      return "/tasks";
+    default:
+      return TOUR_REGISTRY[pageId].route;
+  }
 }

@@ -195,6 +195,8 @@ export type Idea = {
   source_brain_dump_item_id: string | null;
   life_area_id: string | null;
   promoted_goal_id: string | null;
+  promoted_task_id: string | null;
+  column_id: string | null;
   created_at: string | null;
   updated_at: string | null;
 };

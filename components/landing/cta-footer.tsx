@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { KyroLogo } from "@/components/kyro-logo";
 import { Reveal } from "@/components/landing/reveal";
+import { LAUNCH_FREE_PERIOD } from "@/lib/launch-config";
 
 export function CtaFooter() {
   const year = new Date().getFullYear();
@@ -60,9 +61,15 @@ export function CtaFooter() {
           <Reveal className="mt-5" delay={320}>
             <p className="text-xs text-text-muted">
               No credit card required ·{" "}
-              <Link href="#pricing" className="underline underline-offset-2">
-                Free to start
-              </Link>
+              {LAUNCH_FREE_PERIOD ? (
+                <Link href="/pricing" className="underline underline-offset-2">
+                  Free during launch
+                </Link>
+              ) : (
+                <Link href="#pricing" className="underline underline-offset-2">
+                  Free to start
+                </Link>
+              )}
             </p>
           </Reveal>
         </div>
@@ -74,12 +81,18 @@ export function CtaFooter() {
             <KyroLogo size="sm" />
             <span className="text-text-muted">© {year}</span>
           </div>
-          <div className="flex gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-6">
+            <Link href="/pricing" className="transition-colors hover:text-text-secondary">
+              {LAUNCH_FREE_PERIOD ? "Launch" : "Pricing"}
+            </Link>
             <Link href="/privacy" className="transition-colors hover:text-text-secondary">
               Privacy
             </Link>
             <Link href="/terms" className="transition-colors hover:text-text-secondary">
               Terms
+            </Link>
+            <Link href="/refunds" className="transition-colors hover:text-text-secondary">
+              Refunds
             </Link>
           </div>
         </div>

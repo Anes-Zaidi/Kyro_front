@@ -103,9 +103,6 @@ export function TasksBoard({
     );
     try {
       await updateGoalTaskStatus(task.id, next);
-      if (statusFilter === "open" && next === "completed") {
-        onGoalTasksChange((prev) => prev.filter((t) => t.id !== task.id));
-      }
     } catch {
       void onReload();
     }

@@ -300,7 +300,7 @@ export function Hero() {
         </p>
       </Reveal>
 
-      <Reveal className="mt-10 w-full" delay={240}>
+      {/* <Reveal className="mt-10 w-full" delay={240}>
       <div
         className={`flex w-full flex-col overflow-hidden rounded-[var(--radius-dialog)] border border-border bg-surface shadow-[var(--shadow-lg)] transition-[height] duration-500 ease-in-out ${
           started ? "h-[min(560px,72vh)]" : "h-[min(220px,34vh)]"
@@ -361,7 +361,7 @@ export function Hero() {
           </form>
         </div>
       </div>
-      </Reveal>
+      </Reveal> */}
 
       <Reveal className="mt-9 flex flex-col items-center gap-3" delay={340}>
         <div className="flex -space-x-2.5">

@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { LegalPageLinks } from "@/components/legal/legal-page-links";
+import { LAUNCH_MONTHLY_CREDITS } from "@/lib/launch-config";
+import { formatListPrice, formatPrice } from "@/lib/pricing";
 
 export default function TermsPage() {
   return (
@@ -20,10 +23,11 @@ export default function TermsPage() {
         <section>
           <h2 className="text-lg font-medium text-text-primary">The service</h2>
           <p className="mt-2">
-            Kyro provides AI-assisted daily planning, scheduling, reminders, and
-            optional calendar sync. Features may change as we improve the product.
-            AI suggestions are informational — you remain responsible for your
-            commitments and calendar.
+            Kyro helps you capture thoughts, break down goals, reflect in your
+            journal, and manage reminders. Additional features — including AI daily
+            planning and calendar sync — may roll out over time, with Pro subscribers
+            receiving early access when we tier them. AI suggestions are informational
+            — you remain responsible for your commitments and calendar.
           </p>
         </section>
 
@@ -39,10 +43,37 @@ export default function TermsPage() {
         <section>
           <h2 className="text-lg font-medium text-text-primary">Plans &amp; billing</h2>
           <p className="mt-2">
-            Free accounts receive a monthly AI credit allowance. Pro subscriptions
-            are billed through Paddle and may include a trial period as shown at
-            checkout. You can cancel via the billing portal linked in Settings.
-            Refunds follow Paddle&apos;s policies unless required otherwise by law.
+            <strong className="text-text-primary">Launch period:</strong> Kyro is
+            currently free to use with {LAUNCH_MONTHLY_CREDITS} AI credits per month
+            per account. No payment is required during this period. Paid subscription
+            plans will be announced before any charges apply.
+          </p>
+          <p className="mt-2">
+            When paid plans launch, Free accounts will receive a monthly AI credit
+            allowance. Pro Early Access is planned as a promotional tier at{" "}
+            {formatPrice(8.9)}/month or {formatPrice(78.9)}/year (standard pricing{" "}
+            {formatListPrice(14)}/month or {formatListPrice(120)}/year when announced).
+            Pro is expected to include expanded AI credits and early access to new
+            features — including daily planning, Google Calendar sync, and calendar
+            view when available.
+          </p>
+          <p className="mt-2">
+            <strong className="text-text-primary">Price lock:</strong> monthly Early
+            Access subscribers keep the promotional rate for 12 months from first paid
+            charge; annual Early Access subscribers keep it for 3 years. After the lock
+            period, we may change pricing with 30 days notice.
+          </p>
+          <p className="mt-2">
+            Pro subscribers may receive access to new product features before Free users
+            when we choose to tier them. Features may change as Kyro evolves during
+            early access. Subscriptions are billed through Paddle and may include a
+            trial period as shown at checkout. You can cancel via the billing portal
+            linked in Settings. See our{" "}
+            <Link href="/refunds" className="underline underline-offset-2">
+              Refund Policy
+            </Link>{" "}
+            for details. Refunds are processed by Paddle unless required otherwise by
+            law.
           </p>
         </section>
 
@@ -85,9 +116,11 @@ export default function TermsPage() {
         </section>
       </div>
 
+      <LegalPageLinks current="terms" />
+
       <Link
-        href="/today"
-        className="mt-10 inline-block text-sm font-medium text-primary hover:underline"
+        href="/"
+        className="mt-6 inline-block text-sm font-medium text-primary hover:underline"
       >
         Back to Kyro
       </Link>

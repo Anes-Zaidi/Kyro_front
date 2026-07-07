@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KyroLogo } from "@/components/kyro-logo";
 import {
@@ -8,18 +8,31 @@ import {
   OnboardingStepPanel,
   onboardingInputClass,
 } from "@/components/onboarding/onboarding-step-panel";
-import { PlanSelectionStep } from "@/components/onboarding/plan-selection-step";
+import { OnboardingPainStep } from "@/components/onboarding/onboarding-pain-step";
+import { OnboardingAhaStep } from "@/components/onboarding/onboarding-aha-step";
+import { OnboardingVisionStep } from "@/components/onboarding/onboarding-vision-step";
+import {
+  OnboardingUnloadDemo,
+  OnboardingUnloadPreview,
+} from "@/components/onboarding/onboarding-unload-demo";
+import { OnboardingCelebrationStep } from "@/components/onboarding/onboarding-celebration";
+import { OnboardingSummaryStep } from "@/components/onboarding/onboarding-summary";
+import { OnboardingCommitmentStep } from "@/components/onboarding/onboarding-commitment";
 import {
   clearOnboardingPrefill,
   loadOnboardingPrefill,
 } from "@/lib/onboarding-prefill";
-import { type SubscriptionTier } from "@/lib/pricing";
+import {
+  type OnboardingAnswers,
+  type PainId,
+  kyroMessage,
+} from "@/lib/onboarding/copy";
 import { markAppTourStarted } from "@/lib/tours/storage";
 import { createClient } from "@/lib/supabase/client";
 import { updateProfile } from "@/lib/api/profile";
 import { createGoal } from "@/lib/api/goals";
-import { triggerPlan } from "@/lib/api/plan";
-import type { PlanningStyle } from "@/lib/api/types";
+import { TIMEZONES, browserTimezone } from "@/lib/timezones";
+import type { BrainDumpItem, PlanningStyle } from "@/lib/api/types";
 
 const PLANNING_STYLES: {
   id: PlanningStyle;
@@ -31,61 +44,88 @@ const PLANNING_STYLES: {
   { id: "flexible", label: "Flexible", hint: "Light, room to move" },
 ];
 
-const KYRO_MESSAGES = [
-  "Hi — I'm Kyro. Before we plan your first day, what should I call you?",
-  "Got it. When do you usually wake up, wind down, and get your best work done?",
-  "How full should I make your days? Pick the style that feels most like you.",
-  "What's one thing you'd like to work toward? I'll keep it in mind when I plan.",
-  "You're all set. Pick a plan — you can always change it later.",
-];
+const TOTAL_STEPS = 11;
 
-const TOTAL_STEPS = 5;
+function timezoneOptions(detected: string) {
+  const inList = TIMEZONES.some((tz) => tz.value === detected);
+  if (inList) return TIMEZONES;
+  return [
+    { value: detected, label: `${detected.replace(/_/g, " ")} (detected)` },
+    ...TIMEZONES,
+  ];
+}
 
 export function OnboardingFlow() {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unloadItems, setUnloadItems] = useState<BrainDumpItem[]>([]);
+  const [unloadDone, setUnloadDone] = useState(false);
 
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [timezone, setTimezone] = useState("");
-  const [wakeTime, setWakeTime] = useState("07:00");
-  const [sleepTime, setSleepTime] = useState("23:00");
-  const [workStart, setWorkStart] = useState("09:00");
-  const [workEnd, setWorkEnd] = useState("17:00");
-  const [planningStyle, setPlanningStyle] =
-    useState<PlanningStyle>("balanced");
-  const [goalTitle, setGoalTitle] = useState("");
-  const [goalWhy, setGoalWhy] = useState("");
-  const [selectedPlan, setSelectedPlan] = useState<SubscriptionTier>("free");
-  const [billingInterval, setBillingInterval] = useState<"monthly" | "annual">(
-    "monthly",
-  );
+  const [answers, setAnswers] = useState<OnboardingAnswers>({
+    firstName: "",
+    lastName: "",
+    timezone: "",
+    painId: null,
+    wakeTime: "07:00",
+    sleepTime: "23:00",
+    workStart: "09:00",
+    workEnd: "17:00",
+    planningStyle: "balanced",
+    goalTitle: "",
+    goalWhy: "",
+  });
 
   useEffect(() => {
     try {
-      setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone ?? "");
+      setAnswers((a) => ({
+        ...a,
+        timezone: browserTimezone(),
+      }));
     } catch {
-      setTimezone("");
+      /* ignore */
     }
 
     const prefill = loadOnboardingPrefill();
-    if (prefill?.firstName) setFirstName(prefill.firstName);
-    if (prefill?.goalTitle) setGoalTitle(prefill.goalTitle);
-    if (prefill?.goalWhy) setGoalWhy(prefill.goalWhy);
+    if (prefill?.firstName || prefill?.goalTitle || prefill?.goalWhy) {
+      setAnswers((a) => ({
+        ...a,
+        firstName: prefill.firstName ?? a.firstName,
+        goalTitle: prefill.goalTitle ?? a.goalTitle,
+        goalWhy: prefill.goalWhy ?? a.goalWhy,
+      }));
+    }
 
     const supabase = createClient();
     supabase.auth.getUser().then(({ data }) => {
       const meta = data.user?.user_metadata ?? {};
-      if (!prefill?.firstName && typeof meta.first_name === "string") {
-        setFirstName(meta.first_name);
-      }
-      if (typeof meta.last_name === "string") setLastName(meta.last_name);
+      setAnswers((a) => ({
+        ...a,
+        firstName:
+          a.firstName || (typeof meta.first_name === "string" ? meta.first_name : ""),
+        lastName:
+          a.lastName || (typeof meta.last_name === "string" ? meta.last_name : ""),
+      }));
     });
   }, []);
 
-  const canAdvance = step === 0 ? firstName.trim().length > 0 : true;
+  const canAdvance = useMemo(() => {
+    switch (step) {
+      case 1:
+        return answers.firstName.trim().length > 0;
+      case 2:
+        return answers.painId != null;
+      case 7:
+        return unloadDone;
+      default:
+        return true;
+    }
+  }, [step, answers.firstName, answers.painId, unloadDone]);
+
+  function patchAnswers(patch: Partial<OnboardingAnswers>) {
+    setAnswers((a) => ({ ...a, ...patch }));
+  }
 
   function next() {
     setError(null);
@@ -102,39 +142,25 @@ export function OnboardingFlow() {
     setError(null);
     try {
       await updateProfile({
-        first_name: firstName.trim(),
-        last_name: lastName.trim() || null,
-        timezone: timezone || null,
-        wake_up_time: wakeTime,
-        sleep_time: sleepTime,
-        preferred_work_start: workStart,
-        preferred_work_end: workEnd,
-        planning_style: planningStyle,
+        first_name: answers.firstName.trim(),
+        last_name: answers.lastName.trim() || null,
+        timezone: answers.timezone || null,
+        wake_up_time: answers.wakeTime,
+        sleep_time: answers.sleepTime,
+        preferred_work_start: answers.workStart,
+        preferred_work_end: answers.workEnd,
+        planning_style: answers.planningStyle,
       });
 
-      if (goalTitle.trim()) {
+      if (answers.goalTitle.trim()) {
         await createGoal({
-          title: goalTitle.trim(),
-          why: goalWhy.trim() || null,
+          title: answers.goalTitle.trim(),
+          why: answers.goalWhy.trim() || null,
         });
-      }
-
-      try {
-        await triggerPlan("initial");
-      } catch {
-        // best-effort initial plan
       }
 
       clearOnboardingPrefill();
       markAppTourStarted();
-
-      if (selectedPlan === "pro") {
-        router.push(
-          `/pricing?upgrade=1&from=onboarding&interval=${billingInterval}`,
-        );
-        return;
-      }
-
       router.push("/today?welcome=1&tab=brain-dump");
     } catch (err) {
       setError(
@@ -143,6 +169,15 @@ export function OnboardingFlow() {
       setSubmitting(false);
     }
   }
+
+  function handleUnloadComplete(items: BrainDumpItem[]) {
+    setUnloadItems(items);
+    setUnloadDone(true);
+    setStep(8);
+  }
+
+  const isCommitmentStep = step === TOTAL_STEPS - 1;
+  const showContinue = !isCommitmentStep && step !== 7;
 
   return (
     <div className="min-h-dvh bg-bg">
@@ -153,98 +188,105 @@ export function OnboardingFlow() {
       <OnboardingStepPanel
         step={step}
         totalSteps={TOTAL_STEPS}
-        kyroMessage={KYRO_MESSAGES[step] ?? KYRO_MESSAGES[0]}
+        kyroMessage={kyroMessage(step, answers)}
       >
-        {step === 0 && (
+        {step === 0 && <OnboardingVisionStep />}
+
+        {step === 1 && (
           <div className="space-y-4">
-            <h2 className="font-display text-xl tracking-tight text-text-primary">
-              About you
-            </h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <OnboardingField label="First name">
                 <input
                   className={onboardingInputClass}
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
+                  value={answers.firstName}
+                  onChange={(e) => patchAnswers({ firstName: e.target.value })}
                   placeholder="Jane"
                   autoFocus
                 />
               </OnboardingField>
-              <OnboardingField label="Last name">
+              <OnboardingField label="Last name (optional)">
                 <input
                   className={onboardingInputClass}
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
+                  value={answers.lastName}
+                  onChange={(e) => patchAnswers({ lastName: e.target.value })}
                   placeholder="Doe"
                 />
               </OnboardingField>
             </div>
             <OnboardingField label="Timezone">
-              <input
+              <select
                 className={onboardingInputClass}
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                placeholder="Europe/London"
-              />
+                value={answers.timezone || browserTimezone()}
+                onChange={(e) => patchAnswers({ timezone: e.target.value })}
+              >
+                {timezoneOptions(browserTimezone()).map((tz) => (
+                  <option key={tz.value} value={tz.value}>
+                    {tz.label}
+                  </option>
+                ))}
+              </select>
             </OnboardingField>
           </div>
         )}
 
-        {step === 1 && (
+        {step === 2 && (
+          <OnboardingPainStep
+            selected={answers.painId}
+            onSelect={(painId: PainId) => patchAnswers({ painId })}
+          />
+        )}
+
+        {step === 3 && <OnboardingAhaStep painId={answers.painId} />}
+
+        {step === 4 && (
           <div className="space-y-4">
-            <h2 className="font-display text-xl tracking-tight text-text-primary">
-              Your daily rhythm
-            </h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <OnboardingField label="Wake up">
                 <input
                   type="time"
                   className={onboardingInputClass}
-                  value={wakeTime}
-                  onChange={(e) => setWakeTime(e.target.value)}
+                  value={answers.wakeTime}
+                  onChange={(e) => patchAnswers({ wakeTime: e.target.value })}
                 />
               </OnboardingField>
               <OnboardingField label="Wind down">
                 <input
                   type="time"
                   className={onboardingInputClass}
-                  value={sleepTime}
-                  onChange={(e) => setSleepTime(e.target.value)}
+                  value={answers.sleepTime}
+                  onChange={(e) => patchAnswers({ sleepTime: e.target.value })}
                 />
               </OnboardingField>
               <OnboardingField label="Work starts">
                 <input
                   type="time"
                   className={onboardingInputClass}
-                  value={workStart}
-                  onChange={(e) => setWorkStart(e.target.value)}
+                  value={answers.workStart}
+                  onChange={(e) => patchAnswers({ workStart: e.target.value })}
                 />
               </OnboardingField>
               <OnboardingField label="Work ends">
                 <input
                   type="time"
                   className={onboardingInputClass}
-                  value={workEnd}
-                  onChange={(e) => setWorkEnd(e.target.value)}
+                  value={answers.workEnd}
+                  onChange={(e) => patchAnswers({ workEnd: e.target.value })}
                 />
               </OnboardingField>
             </div>
           </div>
         )}
 
-        {step === 2 && (
+        {step === 5 && (
           <div className="space-y-4">
-            <h2 className="font-display text-xl tracking-tight text-text-primary">
-              Planning style
-            </h2>
             <div className="grid gap-3">
               {PLANNING_STYLES.map((style) => (
                 <button
                   key={style.id}
                   type="button"
-                  onClick={() => setPlanningStyle(style.id)}
+                  onClick={() => patchAnswers({ planningStyle: style.id })}
                   className={`flex items-center justify-between rounded-[var(--radius-button)] border px-5 py-4 text-left transition-colors ${
-                    planningStyle === style.id
+                    answers.planningStyle === style.id
                       ? "border-text-primary bg-bg-secondary"
                       : "border-border hover:border-border-hover"
                   }`}
@@ -257,7 +299,7 @@ export function OnboardingFlow() {
                   </div>
                   <span
                     className={`size-4 rounded-full border ${
-                      planningStyle === style.id
+                      answers.planningStyle === style.id
                         ? "border-text-primary bg-text-primary"
                         : "border-border"
                     }`}
@@ -268,36 +310,45 @@ export function OnboardingFlow() {
           </div>
         )}
 
-        {step === 3 && (
+        {step === 6 && (
           <div className="space-y-4">
-            <h2 className="font-display text-xl tracking-tight text-text-primary">
-              Your first goal
-            </h2>
-            <OnboardingField label="Goal (optional)">
+            <OnboardingField label="What would you regret not doing?">
               <input
                 className={onboardingInputClass}
-                value={goalTitle}
-                onChange={(e) => setGoalTitle(e.target.value)}
+                value={answers.goalTitle}
+                onChange={(e) => patchAnswers({ goalTitle: e.target.value })}
                 placeholder="Learn to speak Italian"
               />
             </OnboardingField>
-            <OnboardingField label="Why it matters (optional)">
+            <OnboardingField label="Why does it matter?">
               <textarea
                 className={`${onboardingInputClass} min-h-24 resize-none`}
-                value={goalWhy}
-                onChange={(e) => setGoalWhy(e.target.value)}
+                value={answers.goalWhy}
+                onChange={(e) => patchAnswers({ goalWhy: e.target.value })}
                 placeholder="So I can hold a real conversation on my next trip."
               />
             </OnboardingField>
           </div>
         )}
 
-        {step === 4 && (
-          <PlanSelectionStep
-            selected={selectedPlan}
-            onSelect={setSelectedPlan}
-            billingInterval={billingInterval}
-            onBillingIntervalChange={setBillingInterval}
+        {step === 7 && (
+          <OnboardingUnloadDemo onComplete={handleUnloadComplete} />
+        )}
+
+        {step === 8 && (
+          <div className="space-y-6">
+            <OnboardingCelebrationStep />
+            <OnboardingUnloadPreview items={unloadItems} />
+          </div>
+        )}
+
+        {step === 9 && <OnboardingSummaryStep answers={answers} />}
+
+        {step === 10 && (
+          <OnboardingCommitmentStep
+            submitting={submitting}
+            onCommit={() => void finish()}
+            onSkip={() => void finish()}
           />
         )}
 
@@ -307,36 +358,29 @@ export function OnboardingFlow() {
           </p>
         )}
 
-        <div className="mt-8 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={back}
-            disabled={step === 0 || submitting}
-            className="text-sm font-medium text-text-secondary transition-colors hover:text-text-primary disabled:opacity-0"
-          >
-            Back
-          </button>
+        {!isCommitmentStep && (
+          <div className="mt-8 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={back}
+              disabled={step === 0 || submitting}
+              className="text-sm font-medium text-text-secondary transition-colors hover:text-text-primary disabled:opacity-0"
+            >
+              Back
+            </button>
 
-          {step < TOTAL_STEPS - 1 ? (
-            <button
-              type="button"
-              onClick={next}
-              disabled={!canAdvance}
-              className="rounded-[var(--radius-button)] bg-text-primary px-6 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
-              Continue
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={finish}
-              disabled={submitting}
-              className="rounded-[var(--radius-button)] bg-text-primary px-6 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-            >
-              {submitting ? "Setting up…" : "Start with Kyro"}
-            </button>
-          )}
-        </div>
+            {showContinue && (
+              <button
+                type="button"
+                onClick={next}
+                disabled={!canAdvance || submitting}
+                className="rounded-[var(--radius-button)] bg-text-primary px-6 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                Continue
+              </button>
+            )}
+          </div>
+        )}
       </OnboardingStepPanel>
     </div>
   );

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LegalPageLinks } from "@/components/legal/legal-page-links";
 
 export default function PrivacyPage() {
   return (
@@ -42,8 +43,9 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong className="text-text-primary">Usage &amp; billing</strong> — AI
-              credit usage, subscription status, and payment metadata processed by
-              Paddle when you upgrade to Pro.
+              credit usage, subscription tier (which may determine feature availability),
+              subscription status, and payment metadata processed by Paddle when you
+              upgrade to Pro.
             </li>
           </ul>
         </section>
@@ -102,9 +104,11 @@ export default function PrivacyPage() {
         </section>
       </div>
 
+      <LegalPageLinks current="privacy" />
+
       <Link
-        href="/today"
-        className="mt-10 inline-block text-sm font-medium text-primary hover:underline"
+        href="/"
+        className="mt-6 inline-block text-sm font-medium text-primary hover:underline"
       >
         Back to Kyro
       </Link>

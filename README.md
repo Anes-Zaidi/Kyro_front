@@ -57,6 +57,7 @@ Feature wrappers in [`lib/api/`](lib/api/): `today.ts`, `today-chat.ts`, `journa
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Anon/publishable key |
 | `NEXT_PUBLIC_BACKEND_API_URL` | Backend API base (e.g. `http://localhost:4000`) |
+| `NEXT_PUBLIC_LAUNCH_FREE_PERIOD` | Set `true` during launch (hides billing UI) |
 | `BACKEND_API_URL` | Server-side backend URL if used |
 
 Secrets (API keys, service role) belong in **Backend/.env only**, not here.

@@ -21,10 +21,10 @@ export type BillingStatus = {
 };
 
 export type CreditStatus = {
-  unlimited: boolean;
-  allowance: number | null;
+  tier: "free" | "pro" | "launch";
+  allowance: number;
   used: number;
-  remaining: number | null;
+  remaining: number;
   period: string;
   resetsAt: string;
   costPerCall: number;

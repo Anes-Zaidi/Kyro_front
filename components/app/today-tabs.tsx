@@ -3,7 +3,8 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Brain, NotebookPen, Sun } from "lucide-react";
-import { TodayTab } from "@/components/app/today-tab";
+// v1.1: Plan & schedule tab
+// import { TodayTab } from "@/components/app/today-tab";
 import { BrainDumpTab } from "@/components/app/brain-dump-tab";
 import { JournalTab } from "@/components/app/journal-tab";
 import { cn } from "@/lib/utils";
@@ -12,14 +13,17 @@ type TabId = "brain-dump" | "today" | "journal";
 
 const TABS: { id: TabId; label: string; icon: typeof Sun; url: string }[] = [
   { id: "brain-dump", label: "Unload", icon: Brain, url: "brain-dump" },
-  { id: "today", label: "Plan & schedule", icon: Sun, url: "plan" },
+  // v1.1: Plan & schedule tab
+  // { id: "today", label: "Plan & schedule", icon: Sun, url: "plan" },
   { id: "journal", label: "Journal", icon: NotebookPen, url: "journal" },
 ];
 
 function parseTab(value: string | null): TabId {
   if (value === "brain-dump" || value === "unload") return "brain-dump";
   if (value === "journal") return "journal";
-  if (value === "plan" || value === "today") return "today";
+  // v1.1: restore plan tab routing
+  // if (value === "plan" || value === "today") return "today";
+  if (value === "plan" || value === "today") return "brain-dump";
   return "brain-dump";
 }
 
@@ -31,8 +35,15 @@ export function TodayTabs() {
   const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
-    setActive(parseTab(tabParam));
-  }, [tabParam]);
+    const next = parseTab(tabParam);
+    setActive(next);
+    if (
+      tabParam === "plan" ||
+      tabParam === "today"
+    ) {
+      router.replace("/today?tab=brain-dump", { scroll: false });
+    }
+  }, [tabParam, router]);
 
   const selectTab = useCallback(
     (tab: TabId) => {
@@ -75,11 +86,9 @@ export function TodayTabs() {
           )}
           data-tab-panel="brain-dump"
         >
-          <BrainDumpTab
-            onPendingCountChange={setPendingCount}
-            onRequestPlanTab={() => selectTab("today")}
-          />
+          <BrainDumpTab onPendingCountChange={setPendingCount} />
         </div>
+        {/* v1.1: Plan & schedule panel
         <div
           className={cn(
             "today-tab-panel flex min-h-0 flex-1 flex-col",
@@ -89,6 +98,7 @@ export function TodayTabs() {
         >
           <TodayTab />
         </div>
+        */}
         <div
           className={cn(
             "today-tab-panel flex min-h-0 flex-1 flex-col",

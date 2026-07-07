@@ -2,6 +2,7 @@ import type { TourPageId } from "./registry";
 import { TOUR_CHAIN } from "./registry";
 
 const STORAGE_KEY = "kyro-tours";
+const PENDING_TOUR_KEY = "kyro-pending-tour";
 
 export type TourStorageState = {
   completed: Record<TourPageId, boolean>;
@@ -9,6 +10,15 @@ export type TourStorageState = {
   appTourStarted: boolean;
   chainActive: boolean;
 };
+
+/** Next incomplete page in the tour chain (for chain-forward auto-start). */
+export function nextChainPageId(): TourPageId | null {
+  const state = readTourState();
+  for (const id of TOUR_CHAIN) {
+    if (!state.completed[id]) return id;
+  }
+  return null;
+}
 
 function defaultCompleted(): Record<TourPageId, boolean> {
   return {
@@ -103,8 +113,9 @@ export function shouldAutoStartTour(
 
   const state = readTourState();
   if (opts.welcome && pageId === "today") return true;
-  if (state.chainActive && !state.chainDismissed) return true;
-  if (state.appTourStarted) return true;
+  if (state.chainActive && !state.chainDismissed) {
+    return nextChainPageId() === pageId;
+  }
 
   return false;
 }
@@ -112,4 +123,42 @@ export function shouldAutoStartTour(
 export function allToursCompleted(): boolean {
   const state = readTourState();
   return TOUR_CHAIN.every((id) => state.completed[id]);
+}
+
+/** Survives AppShell remount when navigating between pages. */
+export function setPendingTour(pageId: TourPageId | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (pageId) sessionStorage.setItem(PENDING_TOUR_KEY, pageId);
+    else sessionStorage.removeItem(PENDING_TOUR_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function peekPendingTour(): TourPageId | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(PENDING_TOUR_KEY);
+    if (!raw) return null;
+    return raw as TourPageId;
+  } catch {
+    return null;
+  }
+}
+
+export function consumePendingTour(pageId: TourPageId): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const raw = sessionStorage.getItem(PENDING_TOUR_KEY);
+    if (raw !== pageId) return false;
+    sessionStorage.removeItem(PENDING_TOUR_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearPendingTour(): void {
+  setPendingTour(null);
 }

@@ -64,6 +64,9 @@ export function SettingsToursSection() {
         <Link href="/terms" className="underline underline-offset-2 hover:text-text-primary">
           Terms of Service
         </Link>
+        <Link href="/refunds" className="underline underline-offset-2 hover:text-text-primary">
+          Refund Policy
+        </Link>
       </div>
     </section>
   );

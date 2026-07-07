@@ -8,7 +8,10 @@ import {
   retryBrainDumpClassification,
 } from "@/lib/api/brain-dumps";
 import { getGoals } from "@/lib/api/goals";
+import { createTourDemoUnload } from "@/lib/api/tours";
 import type { BrainDump, BrainDumpItem, Goal } from "@/lib/api/types";
+import { TOUR_UNLOAD_TYPING_TEXT } from "@/lib/tours/demo-fixtures";
+import { useTourOptional } from "@/components/app/tour-provider";
 import { BrainDumpItemRow } from "./brain-dump-item-row";
 import { MicButton } from "./mic-button";
 
@@ -28,10 +31,7 @@ function dumpStatus(dump: BrainDump) {
 }
 
 function needsPolling(dumps: BrainDump[]) {
-  return dumps.some((dump) => {
-    if (dumpStatus(dump) === "pending") return true;
-    return dump.items.some((item) => item.action_status === "pending");
-  });
+  return dumps.some((dump) => dumpStatus(dump) === "pending");
 }
 
 function pendingItemCount(dumps: BrainDump[]) {
@@ -67,28 +67,29 @@ function formatDumpTime(iso: string | null) {
 
 type BrainDumpTabProps = {
   onPendingCountChange?: (count: number) => void;
-  onRequestPlanTab?: () => void;
 };
 
 export function BrainDumpTab({
   onPendingCountChange,
-  onRequestPlanTab,
 }: BrainDumpTabProps) {
   const [text, setText] = useState("");
   const [dumps, setDumps] = useState<BrainDump[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [saving, setSaving] = useState(false);
   const [loadingDumps, setLoadingDumps] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [hasInterim, setHasInterim] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [expandedHistory, setExpandedHistory] = useState<Set<string>>(
     () => new Set(),
   );
-  const [showPlanNudge, setShowPlanNudge] = useState(false);
   const [submitToast, setSubmitToast] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const committedRef = useRef("");
   const prevPendingRef = useRef(0);
+  const tourDemoRanRef = useRef(false);
+  const tour = useTourOptional();
+  const tourTyping = tour?.isTourActive && tour.tourStepIndex === 1;
 
   const inboxGoalId = useMemo(
     () => goals.find((g) => g.title === "Inbox")?.id ?? null,
@@ -122,8 +123,9 @@ export function BrainDumpTab({
       ]);
       setDumps(dumpRes.brain_dumps);
       setGoals(goalRes.goals);
+      setLoadError(null);
     } catch {
-      // ignore transient poll errors
+      setLoadError("Could not load your unloads. Pull to refresh or try again.");
     } finally {
       setLoadingDumps(false);
     }
@@ -133,11 +135,62 @@ export function BrainDumpTab({
     void refresh();
   }, [refresh]);
 
+  // Tour step 2: typewriter demo text, then seed demo unload via API.
+  useEffect(() => {
+    if (!tour?.isTourActive || tour.tourPageId !== "today" || tour.tourStepIndex !== 1) {
+      return;
+    }
+    if (tourDemoRanRef.current) return;
+
+    let cancelled = false;
+    let charIndex = 0;
+    setText("");
+    committedRef.current = "";
+    setSubmitToast("Typing example…");
+
+    const typeTimer = window.setInterval(() => {
+      if (cancelled) return;
+      charIndex += 1;
+      const slice = TOUR_UNLOAD_TYPING_TEXT.slice(0, charIndex);
+      setText(slice);
+      committedRef.current = slice;
+      if (charIndex >= TOUR_UNLOAD_TYPING_TEXT.length) {
+        window.clearInterval(typeTimer);
+        setSubmitToast("Sorting…");
+        void createTourDemoUnload()
+          .then((res) => {
+            if (cancelled) return;
+            tourDemoRanRef.current = true;
+            setDumps((prev) => {
+              const without = prev.filter((d) => d.id !== res.brain_dump.id);
+              return [res.brain_dump, ...without];
+            });
+            tour.setDemoFollowUpItemId(res.follow_up_item_id);
+            setSubmitToast(null);
+            void refresh();
+          })
+          .catch(() => {
+            if (cancelled) return;
+            setSubmitToast(null);
+            setLoadError("Could not load the tour example. Try again from Settings.");
+          });
+      }
+    }, 18);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(typeTimer);
+    };
+  }, [
+    tour?.isTourActive,
+    tour?.tourPageId,
+    tour?.tourStepIndex,
+    tour,
+    refresh,
+  ]);
+
   useEffect(() => {
     onPendingCountChange?.(pendingCount);
-    if (prevPendingRef.current > 0 && pendingCount === 0) {
-      setShowPlanNudge(true);
-    }
     prevPendingRef.current = pendingCount;
   }, [pendingCount, onPendingCountChange]);
 
@@ -205,13 +258,16 @@ export function BrainDumpTab({
     const raw = (content ?? text).trim();
     if (!raw || saving) return;
     setSaving(true);
-    setShowPlanNudge(false);
     try {
       const res = await createBrainDump(raw);
       setDumps((prev) => [res.brain_dump, ...prev]);
       setText("");
       committedRef.current = "";
       setSubmitToast("Sorting…");
+      setLoadError(null);
+    } catch {
+      setSubmitToast(null);
+      setLoadError("Could not save your unload. Check your connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -291,44 +347,40 @@ export function BrainDumpTab({
           ) : null}
         </div>
 
-        {showPlanNudge && pendingCount === 0 ? (
-          <div className="bd-plan-nudge">
-            <div>
-              <strong>Sorted.</strong>
-              <p>Work this into today&apos;s plan?</p>
-            </div>
-            <button
-              type="button"
-              className="bd-item-btn primary"
-              onClick={() => {
-                setShowPlanNudge(false);
-                onRequestPlanTab?.();
-              }}
-            >
-              Plan & schedule
-            </button>
-          </div>
+        {loadError ? (
+          <div className="bd-load-error form-banner error">{loadError}</div>
         ) : null}
 
-        {pendingItems.length > 0 ? (
-          <section className="bd-review-section">
-            <h2 className="bd-section-title">
-              Needs your OK
-              <span className="bd-section-count">{pendingItems.length}</span>
-            </h2>
-            <div className="bd-review-queue">
-              {pendingItems.map(({ dumpId, item }) => (
-                <BrainDumpItemRow
-                  key={item.id}
-                  item={item}
-                  goals={goals}
-                  inboxGoalId={inboxGoalId}
-                  onUpdated={(updated) => updateItemInDump(dumpId, updated)}
-                />
-              ))}
-            </div>
-          </section>
-        ) : null}
+        <section
+          className={`bd-review-section${tour?.isTourActive ? " bd-review-section--tour" : ""}`}
+          data-tour="brain-dump-items"
+        >
+          {pendingItems.length > 0 ? (
+            <>
+              <h2 className="bd-section-title">
+                Needs your OK
+                <span className="bd-section-count">{pendingItems.length}</span>
+              </h2>
+              <div className="bd-review-queue">
+                {pendingItems.map(({ dumpId, item }) => (
+                  <BrainDumpItemRow
+                    key={item.id}
+                    item={item}
+                    goals={goals}
+                    inboxGoalId={inboxGoalId}
+                    tourFollowUpItemId={tour?.demoFollowUpItemId ?? null}
+                    onUpdated={(updated) => updateItemInDump(dumpId, updated)}
+                  />
+                ))}
+              </div>
+            </>
+          ) : (
+            <p className="bd-review-empty">
+              After you unload, Kyro sorts items here for you to confirm — then
+              they land in Tasks, Ideas, Goals, or Reminders.
+            </p>
+          )}
+        </section>
 
         <div className="bd-feed">
           {loadingDumps ? (
@@ -455,8 +507,7 @@ export function BrainDumpTab({
 
           {pendingCount === 0 &&
           !loadingDumps &&
-          dumps.length > 0 &&
-          !showPlanNudge ? (
+          dumps.length > 0 ? (
             <p className="bd-caught-up">You&apos;re caught up. Unload anything else whenever.</p>
           ) : null}
         </div>

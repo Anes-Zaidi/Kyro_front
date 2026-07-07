@@ -29,6 +29,16 @@ import {
   validateFollowUpAnswers,
   type FollowUpAnswerState,
 } from "@/components/app/goal-breakdown-follow-up";
+import { useTourOptional } from "@/components/app/tour-provider";
+import { TOUR_DEMO_GOAL_TITLE, TOUR_GOAL_INTAKE } from "@/lib/tours/demo-fixtures";
+
+const TOUR_INTAKE_QUESTIONS: GoalDecomposeIntakeQuestion[] =
+  TOUR_GOAL_INTAKE.questions.map((q) => ({
+    id: q.id,
+    question: q.question,
+    options: q.options.map((o) => ({ id: o.id, label: o.label })),
+    allow_free_text: q.allow_free_text,
+  }));
 
 const WEEKLY_OPTIONS = [
   { value: "~2h/week", label: "~2h/week" },
@@ -70,6 +80,10 @@ export function GoalBreakdownSheet({
   const [error, setError] = useState<string | null>(null);
   const [milestonesCreated, setMilestonesCreated] = useState(0);
   const [tasksCreated, setTasksCreated] = useState(0);
+  const tour = useTourOptional();
+
+  const isTourDemoGoal =
+    goal?.title === TOUR_DEMO_GOAL_TITLE && tour?.isTourActive === true;
 
   useEffect(() => {
     if (!goal || !open) return;
@@ -101,6 +115,15 @@ export function GoalBreakdownSheet({
     setLoading(true);
     setError(null);
     try {
+      if (isTourDemoGoal) {
+        setIntakeIntro(TOUR_GOAL_INTAKE.intro);
+        setIntakeQuestions(TOUR_INTAKE_QUESTIONS);
+        setFollowUpAnswers(emptyFollowUpAnswers(TOUR_INTAKE_QUESTIONS));
+        setFollowUpValidationError(null);
+        setStep("followUp");
+        return;
+      }
+
       const intake = await fetchGoalDecomposeQuestions(goal.id, baselinePayload());
       setIntakeIntro(intake.intro);
       setIntakeQuestions(intake.questions);

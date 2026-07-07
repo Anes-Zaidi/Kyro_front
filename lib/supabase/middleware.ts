@@ -77,10 +77,14 @@ export async function updateSession(request: NextRequest) {
       }
 
       if (pathname === "/onboarding" && profileExists) {
-        const todayUrl = request.nextUrl.clone();
-        todayUrl.pathname = "/today";
-        todayUrl.search = "";
-        return NextResponse.redirect(todayUrl);
+        const retestOnboarding =
+          request.nextUrl.searchParams.get("retest") === "1";
+        if (!retestOnboarding) {
+          const todayUrl = request.nextUrl.clone();
+          todayUrl.pathname = "/today";
+          todayUrl.search = "";
+          return NextResponse.redirect(todayUrl);
+        }
       }
     }
 

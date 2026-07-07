@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Menu } from "lucide-react";
 import { KyroLogo } from "@/components/kyro-logo";
+import { LAUNCH_FREE_PERIOD } from "@/lib/launch-config";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,7 +27,7 @@ const LINKS = [
   { href: "#how", label: "How it works" },
   { href: "#integrations", label: "Integrations" },
   { href: "#progress", label: "Progress" },
-  { href: "#pricing", label: "Pricing" },
+  ...(LAUNCH_FREE_PERIOD ? [] : [{ href: "#pricing", label: "Pricing" }]),
 ];
 
 type SessionUser = {
