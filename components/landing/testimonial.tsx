@@ -40,8 +40,8 @@ export function Testimonial() {
             style={{ background: "linear-gradient(135deg,#C68A3E,#77876B)" }}
           />
           <div className="text-left">
-            <p className="text-sm font-semibold text-text-primary">Maya Rivera</p>
-            <p className="text-sm text-text-muted">Founder, indie studio</p>
+            <p className="text-sm font-semibold text-text-primary">M.Anis Koua</p>
+            <p className="text-sm text-text-muted">CTO, EchoReview</p>
           </div>
         </div>
       </Reveal>

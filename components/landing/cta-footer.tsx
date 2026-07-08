@@ -35,7 +35,7 @@ export function CtaFooter() {
           <Reveal className="w-full" delay={160}>
             <p className="mx-auto mt-5 max-w-lg text-base leading-relaxed text-text-secondary md:text-lg">
               Tell Kyro what&rsquo;s on your mind. It&rsquo;ll turn the noise into
-              a plan you can actually follow — with reminders when you need them.
+              a plan you can actually follow.
             </p>
           </Reveal>
 

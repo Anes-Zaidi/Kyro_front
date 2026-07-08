@@ -8,10 +8,37 @@ type Phase = "idle" | "message" | "thinking" | "results";
 
 const outputs = [
   {
-    icon: <KyroMark className="size-4" variant="simplified" />,
-    label: "Goal",
-    content: "Launch the MVP",
-    meta: "Due Friday",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden="true">
+        <path d="M9 11L12 14L20 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M20 12V18C20 19.1 19.1 20 18 20H6C4.9 20 4 19.1 4 18V6C4 4.9 4.9 4 6 4H16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    ),
+    label: "Task",
+    content: "Reply to Sarah's email",
+    meta: "Inbox — quick win",
+  },
+  {
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M12 7V12L15 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+    label: "Reminder",
+    content: "Pay the electric bill",
+    meta: "Today",
+  },
+  {
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M12 7V12L15 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+    label: "Reminder",
+    content: "Book dentist appointment",
+    meta: "This week",
   },
   {
     icon: (
@@ -22,30 +49,8 @@ const outputs = [
       </svg>
     ),
     label: "Deadline",
-    content: "MVP launch",
-    meta: "Friday, 6:00 PM",
-  },
-  {
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M12 7V12L15 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    ),
-    label: "Reminder",
-    content: "Call the designer",
-    meta: "Tomorrow, 10:00 AM",
-  },
-  {
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden="true">
-        <path d="M9 11L12 14L20 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M20 12V18C20 19.1 19.1 20 18 20H6C4.9 20 4 19.1 4 18V6C4 4.9 4.9 4 6 4H16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-    ),
-    label: "Milestone",
-    content: "Finalize pricing model",
-    meta: "Part of MVP launch",
+    content: "Finish work report",
+    meta: "Thursday",
   },
   {
     icon: (
@@ -54,7 +59,7 @@ const outputs = [
       </svg>
     ),
     label: "Idea",
-    content: "Try usage-based pricing tier",
+    content: "Podcast episode on burnout",
     meta: "Saved for later",
   },
 ];
@@ -170,11 +175,10 @@ export function FeatureThinkOutLoud() {
             Think first. Organize later.
           </h2>
           <p className="mt-4 max-w-md text-base leading-relaxed text-text-secondary md:text-lg">
-            Forget deciding whether something is a task, note, reminder, or
-            calendar event. Simply talk to Kyro. Brainstorm ideas. Share your
-            goals. Think through difficult decisions. Capture random
-            thoughts. Kyro understands the context and automatically
-            organizes everything for you.
+            When your brain is full — tasks, reminders, random ideas, and
+            half-formed plans all at once — you shouldn&apos;t have to sort it
+            before you capture it. Just talk to Kyro. Dump everything in one
+            go; Kyro pulls out what matters and files it where it belongs.
           </p>
         </Reveal>
 
@@ -195,10 +199,16 @@ export function FeatureThinkOutLoud() {
                 <path d="M4 6C4 4.9 4.9 4 6 4H18C19.1 4 20 4.9 20 6V15C20 16.1 19.1 17 18 17H10L6 20V17H6C4.9 17 4 16.1 4 15V6Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
               </svg>
             </div>
-            <p className="text-sm leading-relaxed text-text-secondary">
-              Launch the MVP by Friday, remind me to call the designer
-              tomorrow, and I want to think through the pricing model...
-            </p>
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-text-muted">
+                Alex, 24 — brain dump
+              </p>
+              <p className="mt-1 text-sm leading-relaxed text-text-secondary">
+                Okay brain dump — I need to reply to Sarah, pay the electric bill,
+                book the dentist, finish my work report by Thursday, and I had
+                this idea for a podcast episode about burnout...
+              </p>
+            </div>
           </div>
 
           {/* Thinking indicator */}

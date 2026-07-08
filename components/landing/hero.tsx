@@ -294,9 +294,8 @@ export function Hero() {
 
       <Reveal className="w-full text-center" delay={160}>
         <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-text-secondary md:text-lg">
-          Brain-dump tasks, goals, and half-formed ideas. Kyro sorts them,
-          syncs with your calendar, sends reminders when it matters, and quietly
-          adapts when your day shifts.
+          Brain-dump tasks, goals, and half-formed ideas. Kyro sorts them
+          into an actionable plan and follows your progress to keep you on track.
         </p>
       </Reveal>
 

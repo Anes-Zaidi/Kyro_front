@@ -56,15 +56,15 @@ function useCountUp(target: number, start: boolean, duration = 1200) {
 }
 
 const milestones = [
-  { label: "Idea validated", done: true },
-  { label: "Landing page built", done: true },
-  { label: "MVP in progress", done: true, current: true },
-  { label: "First users onboarded", done: false },
+  { label: "Learn basic greetings & numbers", done: true },
+  { label: "30-day practice streak", done: true },
+  { label: "Hold a 5-minute conversation", done: true, current: true },
+  { label: "Watch a show without subtitles", done: false },
 ];
 
 export function FeatureProgress() {
   const { ref, inView } = useInView<HTMLDivElement>(0.35);
-  const progress = useCountUp(72, inView, 1400);
+  const progress = useCountUp(58, inView, 1400);
   const [showMessage, setShowMessage] = useState(false);
 
   useEffect(() => {
@@ -99,7 +99,7 @@ export function FeatureProgress() {
           <div className="rounded-2xl border border-border p-5">
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold text-text-primary">
-                Launch Startup
+                Learn Spanish
               </p>
               <span className="text-sm font-semibold tabular-nums text-primary">
                 {progress}%
@@ -166,8 +166,8 @@ export function FeatureProgress() {
             }}
           >
             <p className="text-sm leading-relaxed text-text-secondary">
-              You&apos;re slightly ahead of schedule. If we keep today&apos;s plan,
-              you&apos;ll likely finish a week early.
+              You&apos;ve practiced four days in a row — one more session this
+              week keeps you on track for your conversation goal.
             </p>
           </div>
         </div>
