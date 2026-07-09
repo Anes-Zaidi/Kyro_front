@@ -95,57 +95,91 @@ export function FeatureRequestDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="feedback-dialog flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-        <DialogHeader className="border-b border-[var(--line)] px-5 py-4 text-left">
-          <DialogTitle className="text-[var(--ink)]">Feature requests</DialogTitle>
-          <DialogDescription className="text-[var(--ink-soft)]">
+      <DialogContent className="app-shell flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg" style={{ borderRadius: "var(--radius-card)", border: "1px solid var(--line)", background: "var(--bg)" }}>
+        <DialogHeader className="px-5 py-4 text-left" style={{ borderBottom: "1px solid var(--line)" }}>
+          <DialogTitle style={{ fontFamily: "var(--font-display)", fontSize: 20, color: "var(--ink)", fontWeight: 400 }}>
+            Feature requests
+          </DialogTitle>
+          <DialogDescription style={{ fontSize: 14, color: "var(--ink-soft)", marginTop: 2 }}>
             Vote on community ideas or submit your own.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-faint)]">
-            Community
-          </h3>
+        {/* Community list */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--ink-faint)" }}>
+            Community requests
+          </p>
           {loadingList ? (
-            <p className="flex items-center gap-2 text-sm text-[var(--ink-soft)]">
+            <p style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "var(--ink-soft)" }}>
               <Loader2 className="size-4 animate-spin" /> Loading…
             </p>
           ) : requests.length === 0 ? (
-            <p className="rounded-[12px] border border-dashed border-[var(--line)] bg-[var(--surface-warm)] px-4 py-6 text-center text-sm text-[var(--ink-soft)]">
+            <p style={{
+              borderRadius: 12,
+              border: "1.5px dashed var(--line)",
+              background: "var(--surface-warm)",
+              padding: "24px 16px",
+              textAlign: "center",
+              fontSize: 14,
+              color: "var(--ink-faint)",
+            }}>
               No requests yet — be the first.
             </p>
           ) : (
-            <ul className="space-y-2">
+            <ul style={{ display: "flex", flexDirection: "column", gap: 8, listStyle: "none", margin: 0, padding: 0 }}>
               {requests.map((request) => (
                 <li
                   key={request.id}
-                  className="feedback-request-card rounded-[12px] border border-[var(--line)] bg-[var(--surface)] p-3"
+                  style={{
+                    borderRadius: 12,
+                    border: "1px solid var(--line)",
+                    background: "var(--surface)",
+                    padding: "10px 12px",
+                  }}
                 >
-                  <div className="flex items-start gap-3">
-                    <div className="feedback-vote-col flex shrink-0 flex-col items-center gap-1">
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+                    {/* Vote column */}
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, flexShrink: 0 }}>
                       <button
                         type="button"
-                        className={cn(
-                          "feedback-vote-btn",
-                          request.user_vote === "up" && "feedback-vote-btn--up",
-                        )}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: 28,
+                          height: 26,
+                          borderRadius: 8,
+                          border: request.user_vote === "up" ? "1px solid var(--amber)" : "1px solid var(--line)",
+                          background: request.user_vote === "up" ? "var(--amber-wash)" : "var(--surface-warm)",
+                          color: request.user_vote === "up" ? "var(--amber-deep)" : "var(--ink-faint)",
+                          cursor: "pointer",
+                          transition: "all 0.15s",
+                        }}
                         disabled={votingId === request.id}
                         onClick={() => void handleVote(request, "up")}
                         aria-label="Upvote"
                       >
                         <ChevronUp className="size-4" />
                       </button>
-                      <span className="text-xs font-bold tabular-nums text-[var(--ink)]">
+                      <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ink)", fontVariantNumeric: "tabular-nums" }}>
                         {request.upvotes - request.downvotes}
                       </span>
                       <button
                         type="button"
-                        className={cn(
-                          "feedback-vote-btn",
-                          request.user_vote === "down" &&
-                            "feedback-vote-btn--down",
-                        )}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: 28,
+                          height: 26,
+                          borderRadius: 8,
+                          border: request.user_vote === "down" ? "1px solid var(--danger)" : "1px solid var(--line)",
+                          background: request.user_vote === "down" ? "var(--danger-bg)" : "var(--surface-warm)",
+                          color: request.user_vote === "down" ? "var(--danger)" : "var(--ink-faint)",
+                          cursor: "pointer",
+                          transition: "all 0.15s",
+                        }}
                         disabled={votingId === request.id}
                         onClick={() => void handleVote(request, "down")}
                         aria-label="Downvote"
@@ -153,12 +187,13 @@ export function FeatureRequestDialog({
                         <ChevronDown className="size-4" />
                       </button>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-[var(--ink)]">
+                    {/* Content */}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p style={{ fontSize: 14, fontWeight: 600, color: "var(--ink)", margin: 0 }}>
                         {request.title}
                       </p>
                       {request.description ? (
-                        <p className="mt-1 text-xs leading-relaxed text-[var(--ink-soft)]">
+                        <p style={{ marginTop: 4, fontSize: 13, lineHeight: 1.5, color: "var(--ink-soft)" }}>
                           {request.description}
                         </p>
                       ) : null}
@@ -170,48 +205,56 @@ export function FeatureRequestDialog({
           )}
         </div>
 
+        {/* Submit form */}
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className="border-t border-[var(--line)] bg-[var(--surface-warm)] px-5 py-4"
+          style={{
+            borderTop: "1px solid var(--line)",
+            background: "var(--surface-warm)",
+            padding: "16px 20px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 10,
+          }}
         >
-          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-[var(--ink-faint)]">
+          <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--ink-faint)", margin: 0 }}>
             Submit a request
-          </h3>
-          <div className="space-y-3">
-            <input
-              className="feedback-input"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Recurring tasks, shared goals…"
-              maxLength={200}
-              required
-            />
-            <textarea
-              className="feedback-input min-h-20 resize-none"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="What problem would this solve?"
-              maxLength={5000}
-            />
-            {error ? (
-              <p className="text-sm text-[var(--danger)]">{error}</p>
-            ) : null}
-            <div className="flex flex-wrap justify-end gap-2 pt-1">
-              <button
-                type="button"
-                className="feedback-btn feedback-btn--ghost"
-                onClick={() => onOpenChange(false)}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving || !title.trim()}
-                className="feedback-btn feedback-btn--primary"
-              >
-                {saving ? "Submitting…" : "Submit request"}
-              </button>
-            </div>
+          </p>
+          <input
+            className="settings-input"
+            style={{ maxWidth: "100%" }}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Recurring tasks, shared goals…"
+            maxLength={200}
+            required
+          />
+          <textarea
+            className="settings-input"
+            style={{ maxWidth: "100%", minHeight: 72, resize: "none", fontFamily: "inherit" }}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="What problem would this solve?"
+            maxLength={5000}
+          />
+          {error ? (
+            <p style={{ fontSize: 13, color: "var(--danger)", margin: 0 }}>{error}</p>
+          ) : null}
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, paddingTop: 2 }}>
+            <button
+              type="button"
+              className="gcal-btn ghost"
+              onClick={() => onOpenChange(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving || !title.trim()}
+              className="gcal-btn"
+            >
+              {saving ? "Submitting…" : "Submit request"}
+            </button>
           </div>
         </form>
       </DialogContent>

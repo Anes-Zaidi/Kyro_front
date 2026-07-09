@@ -29,7 +29,7 @@ const SECTIONS = [
   { id: "plan", label: "Plan" },
   { id: "profile", label: "Profile" },
   { id: "planning", label: "Planning" },
-  { id: "notifications", label: "Notifications" },
+  // { id: "notifications", label: "Notifications" },
   { id: "integrations", label: "Integrations" },
   { id: "help", label: "Help" },
   { id: "account", label: "Account" },
@@ -401,9 +401,9 @@ export function SettingsView() {
           </div>
         )}
 
-        <div id="notifications" data-tour="settings-notifications">
+        {/* <div id="notifications" data-tour="settings-notifications">
           <NotificationSettings />
-        </div>
+        </div> */}
 
         <section id="integrations" className="settings-block" data-tour="settings-integrations">
           <div className="settings-block-head">

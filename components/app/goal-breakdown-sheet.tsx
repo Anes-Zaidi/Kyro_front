@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { KyroMark } from "@/components/kyro-logo";
 import {
   Sheet,
   SheetContent,
@@ -225,80 +226,96 @@ export function GoalBreakdownSheet({
         </SheetHeader>
 
         <div className="goal-sheet-body">
-          {step === "baseline" && (
-            <div className="goal-breakdown-body">
-            <label className="goal-datetime-label">
-              Target date (optional)
-              <input
-                type="datetime-local"
-                className="goal-datetime-input"
-                value={targetDate}
-                onChange={(e) => setTargetDate(e.target.value)}
-              />
-            </label>
-
-            <div className="goal-breakdown-field">
-              <div className="goal-field-label">Time you can give this</div>
-              <div className="goal-area-chips">
-                {WEEKLY_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`goal-area-chip${
-                      weeklyHours === opt.value ? " selected" : ""
-                    }`}
-                    onClick={() => setWeeklyHours(opt.value)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+          {loading ? (
+            <div className="flex flex-col items-center justify-center py-16 gap-3">
+              <div className="flex size-10 items-center justify-center rounded-full bg-[var(--ink)]">
+                <KyroMark className="size-6" variant="simplified" />
               </div>
+              <div className="flex items-center gap-1.5 rounded-full bg-[var(--bg-secondary)] px-4 py-2">
+                <span className="size-2 animate-bounce rounded-full bg-[var(--ink-soft)] [animation-delay:0ms]" />
+                <span className="size-2 animate-bounce rounded-full bg-[var(--ink-soft)] [animation-delay:150ms]" />
+                <span className="size-2 animate-bounce rounded-full bg-[var(--ink-soft)] [animation-delay:300ms]" />
+              </div>
+              <p className="text-sm font-semibold text-[var(--ink)] mt-2">Kyro is thinking…</p>
             </div>
+          ) : (
+            <>
+              {step === "baseline" && (
+                <div className="goal-breakdown-body">
+                <label className="goal-datetime-label">
+                  Target date (optional)
+                  <input
+                    type="datetime-local"
+                    className="goal-datetime-input"
+                    value={targetDate}
+                    onChange={(e) => setTargetDate(e.target.value)}
+                  />
+                </label>
 
-            <label className="goal-breakdown-field">
-              <span className="goal-field-label">Biggest obstacle (optional)</span>
-              <input
-                className="goal-add-textarea goal-title-input"
-                value={obstacle}
-                onChange={(e) => setObstacle(e.target.value)}
-                placeholder="e.g. limited mornings, travel in two weeks…"
-              />
-            </label>
+                <div className="goal-breakdown-field">
+                  <div className="goal-field-label">Time you can give this</div>
+                  <div className="goal-area-chips">
+                    {WEEKLY_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`goal-area-chip${
+                          weeklyHours === opt.value ? " selected" : ""
+                        }`}
+                        onClick={() => setWeeklyHours(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            <label className="goal-breakdown-field">
-              <span className="goal-field-label">Anything else? (optional)</span>
-              <textarea
-                className="goal-add-textarea"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                rows={3}
-                placeholder="Constraints, preferences, or context for Kyro…"
-              />
-            </label>
-            </div>
-          )}
+                <label className="goal-breakdown-field">
+                  <span className="goal-field-label">Biggest obstacle (optional)</span>
+                  <input
+                    className="goal-add-textarea goal-title-input"
+                    value={obstacle}
+                    onChange={(e) => setObstacle(e.target.value)}
+                    placeholder="e.g. limited mornings, travel in two weeks…"
+                  />
+                </label>
 
-          {step === "followUp" && (
-            <GoalBreakdownFollowUp
-              intro={intakeIntro}
-              questions={intakeQuestions}
-              answers={followUpAnswers}
-              onAnswerChange={handleFollowUpChange}
-              validationError={followUpValidationError}
-            />
-          )}
+                <label className="goal-breakdown-field">
+                  <span className="goal-field-label">Anything else? (optional)</span>
+                  <textarea
+                    className="goal-add-textarea"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    rows={3}
+                    placeholder="Constraints, preferences, or context for Kyro…"
+                  />
+                </label>
+                </div>
+              )}
 
-          {step === "result" && (
-            <div className="goal-breakdown-result">
-              <p>
-                Kyro created <strong>{milestonesCreated} milestones</strong> and{" "}
-                <strong>{tasksCreated} tasks</strong>. They&apos;re on your goal
-                card now.
-              </p>
-              <p className="goal-breakdown-result-sub">
-                Want Kyro to slot work into this week?
-              </p>
-            </div>
+              {step === "followUp" && (
+                <GoalBreakdownFollowUp
+                  intro={intakeIntro}
+                  questions={intakeQuestions}
+                  answers={followUpAnswers}
+                  onAnswerChange={handleFollowUpChange}
+                  validationError={followUpValidationError}
+                />
+              )}
+
+              {step === "result" && (
+                <div className="goal-breakdown-result">
+                  <p>
+                    Kyro created <strong>{milestonesCreated} milestones</strong> and{" "}
+                    <strong>{tasksCreated} tasks</strong>. They&apos;re on your goal
+                    card now.
+                  </p>
+                  <p className="goal-breakdown-result-sub">
+                    Want Kyro to slot work into this week?
+                  </p>
+                </div>
+              )}
+            </>
           )}
 
           {error && step !== "followUp" && (

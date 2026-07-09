@@ -75,39 +75,61 @@ export function ReviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="feedback-dialog gap-0 overflow-hidden p-0 sm:max-w-md">
-        <DialogHeader className="border-b border-[var(--line)] px-5 py-4 text-left">
-          <DialogTitle className="text-[var(--ink)]">Review Kyro</DialogTitle>
-          <DialogDescription className="text-[var(--ink-soft)]">
+      <DialogContent
+        className="app-shell gap-0 overflow-hidden p-0 sm:max-w-md"
+        style={{ borderRadius: "var(--radius-card)", border: "1px solid var(--line)", background: "var(--bg)" }}
+      >
+        <DialogHeader className="px-5 py-4 text-left" style={{ borderBottom: "1px solid var(--line)" }}>
+          <DialogTitle style={{ fontFamily: "var(--font-display)", fontSize: 20, color: "var(--ink)", fontWeight: 400 }}>
+            Review Kyro
+          </DialogTitle>
+          <DialogDescription style={{ fontSize: 14, color: "var(--ink-soft)", marginTop: 2 }}>
             How is Kyro working for you? Your feedback helps us improve.
           </DialogDescription>
         </DialogHeader>
 
         {loading ? (
-          <p className="px-5 py-8 text-sm text-[var(--ink-soft)]">Loading…</p>
+          <p style={{ padding: "32px 20px", fontSize: 14, color: "var(--ink-soft)" }}>Loading…</p>
         ) : (
-          <form onSubmit={(e) => void handleSubmit(e)} className="px-5 py-5">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--ink-faint)]">
+          <form onSubmit={(e) => void handleSubmit(e)} style={{ padding: "20px" }}>
+            {/* Star rating */}
+            <p style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--ink-faint)", marginBottom: 10 }}>
               Your rating
             </p>
-            <div className="feedback-stars mb-5 flex gap-2">
+            <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
               {[1, 2, 3, 4, 5].map((value) => {
                 const active = value <= displayRating;
                 return (
                   <button
                     key={value}
                     type="button"
-                    className={cn(
-                      "feedback-star-btn",
-                      active && "feedback-star-btn--active",
-                    )}
-                    onMouseEnter={() => setHoverRating(value)}
-                    onMouseLeave={() => setHoverRating(0)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: 44,
+                      height: 44,
+                      borderRadius: 12,
+                      border: active ? "1px solid var(--amber-deep)" : "1px solid var(--line)",
+                      background: active ? "var(--amber-wash)" : "var(--surface)",
+                      color: active ? "var(--amber-deep)" : "var(--ink-faint)",
+                      cursor: "pointer",
+                      transition: "all 0.12s ease",
+                      transform: "scale(1)",
+                    }}
+                    onMouseEnter={(e) => {
+                      setHoverRating(value);
+                      (e.currentTarget as HTMLButtonElement).style.transform = "scale(1.05)";
+                    }}
+                    onMouseLeave={(e) => {
+                      setHoverRating(0);
+                      (e.currentTarget as HTMLButtonElement).style.transform = "scale(1)";
+                    }}
                     onClick={() => setRating(value)}
                     aria-label={`${value} star${value === 1 ? "" : "s"}`}
                   >
                     <Star
-                      className="size-7"
+                      className="size-6"
                       strokeWidth={1.75}
                       fill={active ? "currentColor" : "none"}
                     />
@@ -116,11 +138,13 @@ export function ReviewDialog({
               })}
             </div>
 
-            <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-[var(--ink-faint)]">
+            {/* Comment */}
+            <label style={{ display: "block", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--ink-faint)", marginBottom: 8 }}>
               Comment (optional)
             </label>
             <textarea
-              className="feedback-input mb-4 min-h-24 resize-none"
+              className="settings-input"
+              style={{ maxWidth: "100%", minHeight: 96, resize: "none", fontFamily: "inherit", marginBottom: 16 }}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="What do you love? What could be better?"
@@ -128,13 +152,13 @@ export function ReviewDialog({
             />
 
             {error ? (
-              <p className="mb-3 text-sm text-[var(--danger)]">{error}</p>
+              <p style={{ fontSize: 13, color: "var(--danger)", marginBottom: 12 }}>{error}</p>
             ) : null}
 
-            <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--line-soft)] pt-4">
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, borderTop: "1px solid var(--line-soft)", paddingTop: 16 }}>
               <button
                 type="button"
-                className="feedback-btn feedback-btn--ghost"
+                className="gcal-btn ghost"
                 onClick={() => onOpenChange(false)}
               >
                 Cancel
@@ -142,7 +166,7 @@ export function ReviewDialog({
               <button
                 type="submit"
                 disabled={saving || rating < 1}
-                className="feedback-btn feedback-btn--primary"
+                className="gcal-btn"
               >
                 {saving ? "Submitting…" : "Submit review"}
               </button>

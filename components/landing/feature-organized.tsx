@@ -154,13 +154,39 @@ export function FeatureThinkOutLoud() {
   useEffect(() => {
     if (!inView) return;
 
-    setPhase("message");
-    const t1 = setTimeout(() => setPhase("thinking"), 700);
-    const t2 = setTimeout(() => setPhase("results"), 1900);
+    let active = true;
+    let timer1: ReturnType<typeof setTimeout>;
+    let timer2: ReturnType<typeof setTimeout>;
+    let loopTimer: ReturnType<typeof setTimeout>;
+
+    function run() {
+      if (!active) return;
+      setPhase("message");
+      
+      timer1 = setTimeout(() => {
+        if (active) setPhase("thinking");
+      }, 700);
+      
+      timer2 = setTimeout(() => {
+        if (active) setPhase("results");
+      }, 1900);
+
+      loopTimer = setTimeout(() => {
+        if (active) {
+          setPhase("idle");
+          // Allow state to reset before starting again
+          setTimeout(run, 100);
+        }
+      }, 15000 + 1900);
+    }
+
+    run();
 
     return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
+      active = false;
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+      clearTimeout(loopTimer);
     };
   }, [inView]);
 
@@ -184,7 +210,7 @@ export function FeatureThinkOutLoud() {
 
         <div
           ref={ref}
-          className="rounded-[var(--radius-card)] bg-surface p-6 shadow-[var(--shadow-lg)] transition-all duration-500 ease-out hover:-translate-y-1 hover:shadow-[0_28px_70px_rgba(20,20,20,0.10)] md:p-8"
+          className="w-full max-w-[480px] md:ml-auto rounded-[var(--radius-card)] bg-surface p-6 shadow-[var(--shadow-lg)] transition-all duration-500 ease-out hover:-translate-y-1 hover:shadow-[0_28px_70px_rgba(20,20,20,0.10)] md:p-8"
         >
           {/* The single, unsorted input */}
           <div
@@ -235,7 +261,7 @@ export function FeatureThinkOutLoud() {
           <div className="space-y-2">
             {outputs.map((output, i) => (
               <OutputRow
-                key={output.label}
+                key={`${output.label}-${i}`}
                 icon={output.icon}
                 label={output.label}
                 content={output.content}

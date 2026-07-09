@@ -14,6 +14,7 @@ import { TOUR_UNLOAD_TYPING_TEXT } from "@/lib/tours/demo-fixtures";
 import { useTourOptional } from "@/components/app/tour-provider";
 import { BrainDumpItemRow } from "./brain-dump-item-row";
 import { MicButton } from "./mic-button";
+import { KyroMark } from "@/components/kyro-logo";
 
 const POLL_MS = 3000;
 const WATCHDOG_MS = 90_000;
@@ -446,7 +447,17 @@ export function BrainDumpTab({
                       ))}
                     </div>
                   ) : status === "pending" ? (
-                    <p className="bd-card-status">Sorting your thoughts…</p>
+                    <div className="flex items-center gap-2 py-1" style={{ borderTop: "1px solid var(--line)", paddingTop: 12, marginTop: 4 }}>
+                      <div className="flex size-6 items-center justify-center rounded-full bg-[var(--ink)]">
+                        <KyroMark className="size-3.5" variant="simplified" />
+                      </div>
+                      <div className="flex items-center gap-1 rounded-full bg-[var(--bg-secondary)] px-3 py-1.5">
+                        <span className="size-1.5 animate-bounce rounded-full bg-[var(--ink-soft)] [animation-delay:0ms]" />
+                        <span className="size-1.5 animate-bounce rounded-full bg-[var(--ink-soft)] [animation-delay:150ms]" />
+                        <span className="size-1.5 animate-bounce rounded-full bg-[var(--ink-soft)] [animation-delay:300ms]" />
+                      </div>
+                      <span className="text-xs text-[var(--ink-soft)] font-medium">Kyro is thinking…</span>
+                    </div>
                   ) : null}
                 </div>
               );

@@ -164,7 +164,7 @@ export function MeView() {
           {saveState === "saved" && <span className="me-save">· Saved</span>}
         </p>
 
-        <div className="me-section" data-tour="me-rhythm">
+        {/* <div className="me-section" data-tour="me-rhythm">
           <div className="me-section-head">
             <div>
               <div className="me-section-title">Energy rhythm</div>
@@ -193,7 +193,7 @@ export function MeView() {
             <span>12AM</span>
             <span>3AM</span>
           </div>
-        </div>
+        </div> */}
 
         <div className="me-section">
           <div className="me-section-head">

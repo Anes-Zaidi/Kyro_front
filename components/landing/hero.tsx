@@ -363,7 +363,7 @@ export function Hero() {
       </Reveal> */}
 
       <Reveal className="mt-9 flex flex-col items-center gap-3" delay={340}>
-        <div className="flex -space-x-2.5">
+        {/* <div className="flex -space-x-2.5">
           {[
             "linear-gradient(135deg,#C68A3E,#77876B)",
             "linear-gradient(135deg,#77876B,#C68A3E)",
@@ -377,7 +377,7 @@ export function Hero() {
               style={{ background: bg }}
             />
           ))}
-        </div>
+        </div> */}
         <div className="flex items-center gap-1">
           {Array.from({ length: 5 }).map((_, i) => (
             <svg
@@ -394,7 +394,7 @@ export function Hero() {
           ))}
         </div>
         <p className="text-sm text-text-muted">
-          Loved by 2,000+ people building calmer, more intentional days.
+          Loved by 20+ people building calmer, more intentional days.
         </p>
       </Reveal>
 
