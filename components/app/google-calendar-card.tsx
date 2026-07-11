@@ -8,6 +8,7 @@ import {
   syncGoogleCalendar,
 } from "@/lib/api/integrations";
 import type { IntegrationStatus } from "@/lib/api/types";
+import { track } from "@/lib/analytics";
 
 function relativeTime(iso: string | null): string {
   if (!iso) return "never";
@@ -48,6 +49,7 @@ export function GoogleCalendarCard({
 
   useEffect(() => {
     void refresh();
+    track("integration_card_viewed", { provider: "google" });
   }, []);
 
   async function handleConnect() {
@@ -55,6 +57,7 @@ export function GoogleCalendarCard({
     try {
       await connectGoogleCalendar();
     } catch {
+      track("calendar_connect_failed");
       setBusy(null);
     }
   }
@@ -62,6 +65,7 @@ export function GoogleCalendarCard({
   async function handleSync() {
     setBusy("sync");
     setSyncNote(null);
+    track("calendar_sync_clicked");
     try {
       const res = await syncGoogleCalendar(week);
       await refresh();
@@ -77,6 +81,17 @@ export function GoogleCalendarCard({
         }
         setSyncNote(parts.length > 0 ? `Sync complete: ${parts.join(", ")}.` : "Sync complete.");
       }
+      track("calendar_sync_result", {
+        ok: res.ok,
+        imported_bucket: countBucket(res.imported),
+        exported_bucket: countBucket(res.exported),
+      });
+    } catch {
+      track("calendar_sync_result", {
+        ok: false,
+        imported_bucket: "0",
+        exported_bucket: "0",
+      });
     } finally {
       setBusy(null);
     }
@@ -87,6 +102,7 @@ export function GoogleCalendarCard({
     try {
       await disconnectGoogleCalendar();
       await refresh();
+      track("calendar_disconnected");
     } finally {
       setBusy(null);
     }
@@ -181,4 +197,11 @@ export function GoogleCalendarCard({
       )}
     </div>
   );
+}
+
+function countBucket(count: number | undefined): string {
+  if (!count) return "0";
+  if (count < 5) return "1-4";
+  if (count < 20) return "5-19";
+  return "20+";
 }

@@ -4,14 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { getCalendar } from "@/lib/api/calendar";
 import type { CalendarEvent, ScheduleItem } from "@/lib/api/types";
 import {
+  DAY_START_HOUR,
+  HOURS_SHOWN,
   formatTimeRange,
 } from "@/lib/calendar-layout";
 import { GoogleCalendarCard } from "./google-calendar-card";
 import { ScheduleItemEditor } from "./schedule-item-editor";
 import { CalendarEventEditor } from "./calendar-event-editor";
+import { track } from "@/lib/analytics";
 
-const DAY_START_HOUR = 7;
-const HOURS_SHOWN = 14;
 const PX_PER_HOUR = 48;
 const COL_HEIGHT = HOURS_SHOWN * PX_PER_HOUR;
 const HOUR_LABELS = Array.from(
@@ -91,16 +92,25 @@ export function CalendarView() {
       .then((res) => {
         setEvents(res.events);
         setSchedule(res.schedule);
+        if (res.events.length + res.schedule.length === 0) {
+          track("ui_empty_state", { surface: "schedule" });
+        }
       })
       .catch(() => {
         setEvents([]);
         setSchedule([]);
+        track("api_error", { route_bucket: "calendar" });
       })
       .finally(() => setLoading(false));
   }
 
   useEffect(() => {
     void loadCalendar();
+    const currentWeek = mondayOf(new Date());
+    const weekOffset = Math.round(
+      (weekStart.getTime() - currentWeek.getTime()) / (7 * 24 * 60 * 60 * 1000),
+    );
+    track("calendar_opened", { week_offset: weekOffset });
   }, [weekParam]);
 
   useEffect(() => {
@@ -184,8 +194,10 @@ export function CalendarView() {
   function handleEventClick(ev: Positioned) {
     if (ev.source === "schedule" && ev.scheduleItem) {
       setEditSchedule(ev.scheduleItem);
+      track("calendar_event_opened", { kind: "schedule" });
     } else if (ev.calendarEvent) {
       setEditEvent(ev.calendarEvent);
+      track("calendar_event_opened", { kind: "calendar" });
     }
   }
 

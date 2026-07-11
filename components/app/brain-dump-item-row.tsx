@@ -13,6 +13,7 @@ import {
 } from "@/components/app/brain-dump-item-edit-dialog";
 import { ApiError } from "@/lib/api/client";
 import { formatScheduleWhen } from "@/lib/dates";
+import { track } from "@/lib/analytics";
 import { TOUR_FOLLOW_UP_TITLE, TOUR_ITEM_FOLLOW_UP } from "@/lib/tours/demo-fixtures";
 import type {
   BrainDumpClassification,
@@ -108,6 +109,11 @@ export function BrainDumpItemRow({
   useEffect(() => {
     setGoalId(item.suggested_goal_id ?? NO_GOAL_VALUE);
   }, [item.id, item.suggested_goal_id]);
+  useEffect(() => {
+    if (item.action_status === "pending" && !isLegacy) {
+      track("unload_item_shown", { classification: item.classification });
+    }
+  }, [isLegacy, item.action_status, item.classification, item.id]);
   const title = item.suggested_title?.trim() || item.content.trim();
   const href = entityHref(item);
   const linkLabel = entityLinkLabel(item);
@@ -131,6 +137,7 @@ export function BrainDumpItemRow({
             : undefined,
       });
       onUpdated(res.item);
+      track("unload_item_confirmed", { classification: item.classification });
     } catch (err) {
       setActionError(
         err instanceof ApiError
@@ -149,6 +156,7 @@ export function BrainDumpItemRow({
     try {
       const res = await dismissBrainDumpItem(item.id);
       onUpdated(res.item);
+      track("unload_item_dismissed", { classification: item.classification });
     } catch (err) {
       setActionError(
         err instanceof ApiError
@@ -371,7 +379,10 @@ export function BrainDumpItemRow({
           inboxGoalId={inboxGoalId}
           open={editOpen}
           onOpenChange={setEditOpen}
-          onSaved={onUpdated}
+          onSaved={(updatedItem) => {
+            onUpdated(updatedItem);
+            track("unload_item_edited", { classification: item.classification });
+          }}
         />
       </div>
     );

@@ -32,6 +32,7 @@ import {
 } from "@/components/app/goal-breakdown-follow-up";
 import { useTourOptional } from "@/components/app/tour-provider";
 import { TOUR_DEMO_GOAL_TITLE, TOUR_GOAL_INTAKE } from "@/lib/tours/demo-fixtures";
+import { track } from "@/lib/analytics";
 
 const TOUR_INTAKE_QUESTIONS: GoalDecomposeIntakeQuestion[] =
   TOUR_GOAL_INTAKE.questions.map((q) => ({
@@ -166,6 +167,9 @@ export function GoalBreakdownSheet({
       setMilestonesCreated(res.milestones_created);
       setTasksCreated(res.tasks_created);
       setStep("result");
+      track("goal_breakdown_completed", {
+        milestone_count: res.milestones_created,
+      });
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Kyro could not build a roadmap.",
@@ -191,6 +195,7 @@ export function GoalBreakdownSheet({
   }
 
   function close() {
+    if (step !== "result") track("goal_breakdown_abandoned");
     if (step === "result") onComplete();
     onOpenChange(false);
   }

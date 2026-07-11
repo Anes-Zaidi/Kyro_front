@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Header } from "@/components/landing/header";
@@ -10,6 +11,7 @@ import { ProCheckoutButton } from "@/components/billing/pro-checkout-button";
 import { EarlyAccessBanner } from "@/components/billing/early-access-banner";
 import { LAUNCH_FREE_PERIOD, launchPricingHeadline, launchPricingSubline, LAUNCH_MONTHLY_CREDITS } from "@/lib/launch-config";
 import { PLANS, formatPrice } from "@/lib/pricing";
+import { track } from "@/lib/analytics";
 
 function LaunchPricingPage() {
   return (
@@ -56,6 +58,10 @@ export function PricingPageClient() {
   const fromOnboarding = params.get("from") === "onboarding";
   const interval =
     params.get("interval") === "annual" ? "annual" : "monthly";
+
+  useEffect(() => {
+    track("pricing_viewed");
+  }, []);
 
   if (LAUNCH_FREE_PERIOD) {
     return <LaunchPricingPage />;

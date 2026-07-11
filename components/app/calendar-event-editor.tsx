@@ -17,6 +17,7 @@ import {
 import { patchCalendarEvent } from "@/lib/api/calendar";
 import type { GoogleSyncStatus } from "@/lib/api/schedule";
 import type { CalendarEvent } from "@/lib/api/types";
+import { track } from "@/lib/analytics";
 
 type CalendarEventEditorProps = {
   event: CalendarEvent | null;
@@ -42,6 +43,7 @@ export function CalendarEventEditor({
   const [end, setEnd] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     if (!event) return;
@@ -49,6 +51,7 @@ export function CalendarEventEditor({
     setStart(toLocalDatetimeInput(event.start_at));
     setEnd(toLocalDatetimeInput(event.end_at));
     setError(null);
+    setSaved(false);
   }, [event]);
 
   async function handleSave() {
@@ -61,8 +64,10 @@ export function CalendarEventEditor({
         start_at: fromLocalDatetimeInput(start),
         end_at: fromLocalDatetimeInput(end),
       });
+      setSaved(true);
       onOpenChange(false);
       onSaved(syncMessage(res.google_sync));
+      track("calendar_event_saved", { kind: "calendar" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save");
     } finally {
@@ -71,7 +76,13 @@ export function CalendarEventEditor({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !saved) track("calendar_event_cancelled", { kind: "calendar" });
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Edit calendar event</DialogTitle>

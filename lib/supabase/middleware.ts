@@ -69,7 +69,14 @@ export async function updateSession(request: NextRequest) {
     if (user && session?.access_token) {
       const profileExists = await hasProfile(session.access_token);
 
-      if (isAppPath(pathname) && !profileExists) {
+      const needsOnboarding =
+        !profileExists &&
+        (isAppPath(pathname) ||
+          pathname === "/" ||
+          pathname === "/login" ||
+          pathname === "/signup");
+
+      if (needsOnboarding) {
         const onboardingUrl = request.nextUrl.clone();
         onboardingUrl.pathname = "/onboarding";
         onboardingUrl.search = "";

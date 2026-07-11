@@ -2,9 +2,11 @@
 
 import { initializePaddle, type Paddle } from "@paddle/paddle-js";
 import type { CheckoutSession } from "@/lib/api/billing";
+import { track } from "@/lib/analytics";
 
 let paddleInstance: Paddle | undefined;
 let initPromise: Promise<Paddle | undefined> | null = null;
+let checkoutCompleted = false;
 
 async function getPaddle(session: CheckoutSession): Promise<Paddle> {
   const token = session.clientConfig.token as string | undefined;
@@ -22,6 +24,15 @@ async function getPaddle(session: CheckoutSession): Promise<Paddle> {
       initPromise = initializePaddle({
         token,
         environment: environment ?? "sandbox",
+        eventCallback: (event) => {
+          if (event.name === "checkout.completed") {
+            checkoutCompleted = true;
+            track("checkout_completed");
+          }
+          if (event.name === "checkout.closed" && !checkoutCompleted) {
+            track("checkout_abandoned");
+          }
+        },
       });
     }
     paddleInstance = await initPromise;
@@ -36,6 +47,7 @@ async function getPaddle(session: CheckoutSession): Promise<Paddle> {
 
 export async function openPaddleCheckout(session: CheckoutSession) {
   const paddle = await getPaddle(session);
+  checkoutCompleted = false;
 
   paddle.Checkout.open({
     items: session.items.map((item) => ({

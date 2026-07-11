@@ -25,8 +25,7 @@ export type TourDefinition = {
 
 export const TOUR_CHAIN: TourPageId[] = [
   "today",
-  // v1.1: calendar tour
-  // "calendar",
+  "calendar",
   "tasks",
   "goals",
   "me",
@@ -38,16 +37,16 @@ export const TOUR_REGISTRY: Record<TourPageId, TourDefinition> = {
     pageId: "today",
     route: "/today",
     label: "Home",
-    chainNext: "tasks",
+    chainNext: "calendar",
     steps: [
       {
-        anchor: "unload-composer",
-        title: "Unload your head",
-        body: "Drop thoughts, tasks, and ideas in one go. Kyro sorts them — you confirm what matters.",
+        anchor: "today-chat",
+        title: "Talk to Kyro",
+        body: "Drop thoughts, tasks, and ideas in one go, or ask Kyro to plan your day — it's all the same conversation.",
         side: "bottom",
       },
       {
-        anchor: "unload-composer",
+        anchor: "today-chat",
         title: "Watch Kyro sort it",
         body: "Here’s what an unload might look like — Kyro reads the mess and suggests where each piece belongs.",
         side: "bottom",
@@ -66,8 +65,8 @@ export const TOUR_REGISTRY: Record<TourPageId, TourDefinition> = {
       },
       {
         anchor: "today-tabs",
-        title: "Unload and reflect",
-        body: "Unload captures what’s on your mind. Journal is for private reflection when you want it.",
+        title: "Home and reflect",
+        body: "Home is where you unload and plan. Journal is for private reflection when you want it.",
         side: "bottom",
       },
     ],
@@ -220,7 +219,7 @@ export function getChainNext(pageId: TourPageId): TourPageId | null {
 export function tourRouteForPage(pageId: TourPageId): string {
   switch (pageId) {
     case "today":
-      return "/today?tab=brain-dump";
+      return "/today?tab=chat";
     case "tasks":
       return "/tasks";
     default:

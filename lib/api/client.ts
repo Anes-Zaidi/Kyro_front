@@ -52,11 +52,14 @@ export async function apiFetch<T>(
 ): Promise<T> {
   let token = await getToken();
 
+  const isFormData =
+    typeof FormData !== "undefined" && init?.body instanceof FormData;
+
   const request = (authToken: string | null) =>
     fetch(`${BASE_URL}${path}`, {
       ...init,
       headers: {
-        "Content-Type": "application/json",
+        ...(isFormData ? {} : { "Content-Type": "application/json" }),
         ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
         ...(init?.headers ?? {}),
       },

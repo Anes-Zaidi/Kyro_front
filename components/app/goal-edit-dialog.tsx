@@ -15,6 +15,7 @@ import {
   toDatetimeLocalValue,
   toIsoFromDatetimeLocal,
 } from "@/lib/dates";
+import { track } from "@/lib/analytics";
 
 const STATUSES: { value: GoalStatus; label: string }[] = [
   { value: "active", label: "Active" },
@@ -82,6 +83,7 @@ export function GoalEditDialog({
       });
       onSaved();
       onOpenChange(false);
+      track("goal_edited");
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Could not save changes.",
@@ -100,6 +102,7 @@ export function GoalEditDialog({
       onDeleted?.();
       onSaved();
       onOpenChange(false);
+      track("goal_deleted");
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Could not delete goal.",

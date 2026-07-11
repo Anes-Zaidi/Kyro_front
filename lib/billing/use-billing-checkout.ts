@@ -7,6 +7,7 @@ import {
   type BillingInterval,
 } from "@/lib/api/billing";
 import { openCheckout } from "@/lib/billing/checkout-drivers";
+import { track } from "@/lib/analytics";
 
 export function useBillingCheckout() {
   const [loading, setLoading] = useState(false);
@@ -17,6 +18,7 @@ export function useBillingCheckout() {
     setError(null);
     try {
       const res = await createCheckoutSession(interval);
+      track("checkout_started", { plan: "pro", interval });
       await openCheckout(res.session);
     } catch (err) {
       const message =

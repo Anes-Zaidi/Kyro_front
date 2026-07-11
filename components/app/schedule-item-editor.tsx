@@ -17,6 +17,7 @@ import {
 import { patchScheduleItem } from "@/lib/api/schedule";
 import type { GoogleSyncStatus } from "@/lib/api/schedule";
 import type { ScheduleItem } from "@/lib/api/types";
+import { track } from "@/lib/analytics";
 
 type ScheduleItemEditorProps = {
   item: ScheduleItem | null;
@@ -42,6 +43,7 @@ export function ScheduleItemEditor({
   const [end, setEnd] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     if (!item) return;
@@ -49,6 +51,7 @@ export function ScheduleItemEditor({
     setStart(toLocalDatetimeInput(item.start_at));
     setEnd(toLocalDatetimeInput(item.end_at));
     setError(null);
+    setSaved(false);
   }, [item]);
 
   async function handleSave() {
@@ -61,8 +64,10 @@ export function ScheduleItemEditor({
         start_at: fromLocalDatetimeInput(start),
         end_at: fromLocalDatetimeInput(end),
       });
+      setSaved(true);
       onOpenChange(false);
       onSaved(syncMessage(res.google_sync));
+      track("calendar_event_saved", { kind: "schedule" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save");
     } finally {
@@ -71,7 +76,13 @@ export function ScheduleItemEditor({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !saved) track("calendar_event_cancelled", { kind: "schedule" });
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Edit plan block</DialogTitle>

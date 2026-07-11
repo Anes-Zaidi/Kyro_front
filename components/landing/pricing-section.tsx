@@ -14,6 +14,7 @@ import {
   type SubscriptionTier,
 } from "@/lib/pricing";
 import { ProCheckoutButton } from "@/components/billing/pro-checkout-button";
+import { track } from "@/lib/analytics";
 
 type PricingSectionProps = {
   showHeading?: boolean;
@@ -240,6 +241,9 @@ function PricingCard({
               ? "bg-text-primary text-white"
               : "border border-border text-text-primary hover:bg-bg-secondary"
           }`}
+          onClick={() =>
+            track("pricing_plan_selected", { plan: "free", interval })
+          }
         >
           {plan.cta}
         </Link>

@@ -13,21 +13,16 @@ import type { Goal, LifeArea, Milestone, Task } from "@/lib/api/types";
 import { FieldHint, FieldLabel } from "@/components/app/field-hint";
 import { GoalEditDialog } from "@/components/app/goal-edit-dialog";
 import { GoalBreakdownSheet } from "@/components/app/goal-breakdown-sheet";
+import { GoalJourney } from "@/components/app/goal-journey";
 import { useTourOptional } from "@/components/app/tour-provider";
 import { TOUR_DEMO_GOAL_TITLE } from "@/lib/tours/demo-fixtures";
 import {
   formatDateOnly,
-  formatScheduleWhen,
   toIsoFromDatetimeLocal,
 } from "@/lib/dates";
+import { track } from "@/lib/analytics";
 
 const COLORS = ["amber", "sage"] as const;
-
-function milestoneClass(status: Milestone["status"]): string {
-  if (status === "completed") return "milestone done";
-  if (status === "in_progress") return "milestone current";
-  return "milestone";
-}
 
 function canOfferBreakdown(goal: Goal): boolean {
   const ms = goal.milestones ?? [];
@@ -56,41 +51,23 @@ export function GoalsView() {
   const [showTaskNotice, setShowTaskNotice] = useState(true);
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
   const [breakdownGoal, setBreakdownGoal] = useState<Goal | null>(null);
+  const [journeyGoalId, setJourneyGoalId] = useState<string | null>(null);
   const [pendingBreakdownGoalId, setPendingBreakdownGoalId] = useState<
     string | null
   >(null);
-  const [expandedMilestones, setExpandedMilestones] = useState<Set<string>>(
-    () => new Set(),
-  );
   const newGoalRef = useRef<string | null>(null);
-
-  function toggleMilestoneExpanded(milestoneId: string) {
-    setExpandedMilestones((prev) => {
-      const next = new Set(prev);
-      if (next.has(milestoneId)) next.delete(milestoneId);
-      else next.add(milestoneId);
-      return next;
-    });
-  }
-
-  function setAllMilestonesExpanded(goalId: string, expand: boolean) {
-    const goal = goals.find((g) => g.id === goalId);
-    if (!goal) return;
-    const ids = (goal.milestones ?? []).map((m) => m.id);
-    setExpandedMilestones((prev) => {
-      const next = new Set(prev);
-      for (const id of ids) {
-        if (expand) next.add(id);
-        else next.delete(id);
-      }
-      return next;
-    });
-  }
 
   useEffect(() => {
     getGoals()
-      .then((res) => setGoals(res.goals))
-      .catch(() => setGoals([]))
+      .then((res) => {
+        setGoals(res.goals);
+        track("goals_opened", { goal_count_bucket: countBucket(res.goals.length) });
+        if (res.goals.length === 0) track("ui_empty_state", { surface: "goals" });
+      })
+      .catch(() => {
+        setGoals([]);
+        track("api_error", { route_bucket: "goals" });
+      })
       .finally(() => setLoading(false));
 
     getProfile()
@@ -145,6 +122,7 @@ export function GoalsView() {
     try {
       await updateMilestone(m.id, nextStatus);
       await refreshGoals();
+      track("goal_milestone_toggled", { to_status: nextStatus });
     } catch {
       const refreshed = await getGoals().catch(() => null);
       if (refreshed) setGoals(refreshed.goals);
@@ -172,6 +150,7 @@ export function GoalsView() {
       setSelectedAreaId(null);
       setAdding(false);
       setPendingBreakdownGoalId(res.goal.id);
+      track("goal_created");
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Could not save goal. Try again.",
@@ -194,6 +173,7 @@ export function GoalsView() {
       setTaskGoalId(null);
       setTaskTitle("");
       setTaskDeadline("");
+      track("goal_add_task");
     } finally {
       setTaskSaving(false);
     }
@@ -202,6 +182,7 @@ export function GoalsView() {
   function openBreakdown(goal: Goal) {
     setBreakdownGoal(goal);
     setPendingBreakdownGoalId(null);
+    track("goal_breakdown_opened");
   }
 
   useEffect(() => {
@@ -217,6 +198,27 @@ export function GoalsView() {
       openBreakdown(demo);
     }
   }, [tour?.isTourActive, tour?.tourPageId, tour?.tourStepIndex, goals]);
+
+  const journeyGoal = journeyGoalId
+    ? (goals.find((g) => g.id === journeyGoalId) ?? null)
+    : null;
+
+  if (journeyGoal) {
+    return (
+      <div className="page-scroll goal-journey-host">
+        <GoalJourney
+          goal={journeyGoal}
+          onClose={() => {
+            track("goal_journey_closed", {
+              progress_bucket: progressBucket(journeyGoal.progress ?? 0),
+            });
+            setJourneyGoalId(null);
+          }}
+          onToggleMilestone={(m) => void toggleMilestone(journeyGoal.id, m)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="page-scroll">
@@ -308,83 +310,21 @@ export function GoalsView() {
                       /{milestones.length} milestones
                     </span>
                   </div>
-                  {milestones.length >= 3 && (
-                    <div className="goal-milestone-bulk">
-                      <button
-                        type="button"
-                        className="goal-milestone-bulk-btn"
-                        onClick={() => setAllMilestonesExpanded(goal.id, true)}
-                      >
-                        Expand all
-                      </button>
-                      <span className="goal-milestone-bulk-sep">·</span>
-                      <button
-                        type="button"
-                        className="goal-milestone-bulk-btn"
-                        onClick={() => setAllMilestonesExpanded(goal.id, false)}
-                      >
-                        Collapse all
-                      </button>
-                    </div>
-                  )}
-                  <div className="goal-milestones">
-                    {milestones.map((m) => {
-                      const tasks = m.tasks ?? [];
-                      const expanded = expandedMilestones.has(m.id);
-                      return (
-                        <div key={m.id} className="goal-milestone-block">
-                          <div className="goal-milestone-head">
-                            <button
-                              type="button"
-                              className={`goal-milestone-toggle${expanded ? " expanded" : ""}`}
-                              aria-expanded={expanded}
-                              onClick={() => toggleMilestoneExpanded(m.id)}
-                            >
-                              <svg
-                                className="goal-milestone-chevron"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                              >
-                                <path d="M9 18l6-6-6-6" />
-                              </svg>
-                              <span className="goal-milestone-toggle-title">
-                                {m.title}
-                              </span>
-                              <span className="goal-milestone-count">
-                                {tasks.length} task{tasks.length === 1 ? "" : "s"}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              className={milestoneClass(m.status)}
-                              onClick={() => toggleMilestone(goal.id, m)}
-                              aria-label={`Mark milestone ${m.title} ${m.status === "completed" ? "incomplete" : "complete"}`}
-                            >
-                              <div className="dot" />
-                            </button>
-                          </div>
-                          {expanded &&
-                            tasks.map((t: Task) => {
-                              const when = formatScheduleWhen(t.deadline);
-                              return (
-                                <div key={t.id} className="goal-task-item">
-                                  <span>{t.title}</span>
-                                  <span
-                                    className={`task-when${when.missing ? " missing" : ""}`}
-                                  >
-                                    {when.label}
-                                  </span>
-                                </div>
-                              );
-                            })}
-                        </div>
-                      );
-                    })}
-                  </div>
 
-                  {canOfferBreakdown(goal) &&
+                  {!canOfferBreakdown(goal) ? (
+                    <button
+                      type="button"
+                      className="goal-journey-open"
+                      onClick={() => {
+                        track("goal_journey_opened", {
+                          progress_bucket: progressBucket(goal.progress ?? 0),
+                        });
+                        setJourneyGoalId(goal.id);
+                      }}
+                    >
+                      View journey
+                    </button>
+                  ) : (
                     !showBreakdownCta &&
                     taskGoalId !== goal.id && (
                       <div
@@ -400,7 +340,7 @@ export function GoalsView() {
                           className="goal-breakdown-link"
                           onClick={() => openBreakdown(goal)}
                         >
-                          Let Kyro break this down
+                          Map this with Kyro
                         </button>
                         <button
                           type="button"
@@ -410,18 +350,18 @@ export function GoalsView() {
                           + Add task
                         </button>
                       </div>
-                    )}
+                    )
+                  )}
 
-                  {(!canOfferBreakdown(goal) || showBreakdownCta) &&
-                    taskGoalId !== goal.id && (
-                      <button
-                        type="button"
-                        className="goal-add-task-btn"
-                        onClick={() => setTaskGoalId(goal.id)}
-                      >
-                        + Add task
-                      </button>
-                    )}
+                  {!canOfferBreakdown(goal) && taskGoalId !== goal.id && (
+                    <button
+                      type="button"
+                      className="goal-add-task-btn"
+                      onClick={() => setTaskGoalId(goal.id)}
+                    >
+                      + Add task
+                    </button>
+                  )}
 
                   {showTaskNotice && taskGoalId === goal.id && (
                     <div className="goal-task-notice">
@@ -639,4 +579,19 @@ export function GoalsView() {
       />
     </div>
   );
+}
+
+function countBucket(count: number): string {
+  if (count === 0) return "0";
+  if (count < 4) return "1-3";
+  if (count < 10) return "4-9";
+  return "10+";
+}
+
+function progressBucket(progress: number): string {
+  if (progress <= 0) return "0";
+  if (progress < 25) return "1-24";
+  if (progress < 75) return "25-74";
+  if (progress < 100) return "75-99";
+  return "100";
 }

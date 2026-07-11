@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Clock, Sparkles } from "lucide-react";
 import { completeTask } from "@/lib/api/today";
 import type { ScheduleItem, Task } from "@/lib/api/types";
+import { track } from "@/lib/analytics";
 
 type Priority = { id: string; label: string; done: boolean };
 
@@ -52,6 +53,17 @@ export function TodayContext({
   );
   const now = Date.now();
 
+  useEffect(() => {
+    if (schedule.length > 0) {
+      const n = schedule.length;
+      track("schedule_item_seen", {
+        count_bucket: n <= 3 ? "1-3" : n <= 8 ? "4-8" : "9+",
+      });
+    } else {
+      track("ui_empty_state", { surface: "schedule" });
+    }
+  }, [schedule.length]);
+
   async function toggle(id: string) {
     const target = priorities.find((p) => p.id === id);
     if (!target) return;
@@ -63,6 +75,7 @@ export function TodayContext({
 
     try {
       await completeTask(id, nextDone ? "completed" : "pending");
+      track("priority_toggled", { to_done: nextDone });
     } catch {
       setPriorities((prev) =>
         prev.map((p) => (p.id === id ? { ...p, done: !nextDone } : p)),

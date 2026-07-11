@@ -18,6 +18,7 @@ import {
   startChain,
 } from "@/lib/tours/storage";
 import { cn } from "@/lib/utils";
+import { track } from "@/lib/analytics";
 
 type PageTourProps = {
   pageId: TourPageId;
@@ -242,6 +243,11 @@ export function PageTour({
     setReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }, []);
 
+  useEffect(() => {
+    if (!active || !step) return;
+    track("tour_step_viewed", { page: pageId, step: stepIndex + 1 });
+  }, [active, pageId, step, stepIndex]);
+
   const refreshRect = useCallback(() => {
     if (!step) return;
     setRect(getAnchorRect(step.anchor));
@@ -282,14 +288,12 @@ export function PageTour({
     };
   }, [active, step, stepIndex, refreshRect, reducedMotion]);
 
-  // Ensure Today tour stays on Unload tab once when tour opens.
+  // Ensure Today tour stays on the chat tab once when tour opens.
   useEffect(() => {
     if (!active || pageId !== "today") return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get("tab") === "brain-dump" || params.get("tab") === "unload") {
-      return;
-    }
-    router.replace("/today?tab=brain-dump", { scroll: false });
+    if (params.get("tab") === "chat") return;
+    router.replace("/today?tab=chat", { scroll: false });
   }, [active, pageId, router]);
 
   if (!mounted || !active || !step || !tour) return null;
@@ -302,6 +306,7 @@ export function PageTour({
 
   function finishTour() {
     markTourCompleted(pageId);
+    track("tour_completed", { page: pageId, step: stepIndex + 1 });
     onClose();
   }
 
@@ -316,6 +321,7 @@ export function PageTour({
   function handleSkip() {
     markTourCompleted(pageId);
     dismissChain();
+    track("tour_dismissed", { page: pageId, step: stepIndex + 1 });
     onClose();
   }
 

@@ -12,6 +12,7 @@ import {
 import type { Idea } from "@/lib/api/types";
 import { IdeasBoard } from "@/components/app/ideas-board";
 import { IdeaEditSheet } from "@/components/app/idea-edit-sheet";
+import { track } from "@/lib/analytics";
 
 export function IdeasView() {
   const [columns, setColumns] = useState<IdeaColumn[]>([]);
@@ -35,12 +36,18 @@ export function IdeasView() {
       .then((res) => {
         setColumns(res.columns);
         setIdeas(res.ideas);
+        if (res.ideas.length === 0) track("ui_empty_state", { surface: "ideas" });
       })
       .catch(() => {
         setColumns([]);
         setIdeas([]);
+        track("api_error", { route_bucket: "ideas" });
       })
       .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    track("ideas_opened");
   }, []);
 
   useEffect(() => {
@@ -63,6 +70,7 @@ export function IdeasView() {
       setIdeas((prev) => [res.idea, ...prev]);
       setTitle("");
       setDescription("");
+      track("idea_created");
     } finally {
       setSaving(false);
     }
@@ -79,6 +87,7 @@ export function IdeasView() {
       prev.map((i) => (i.id === idea.id ? res.idea : i)),
     );
     setToast("Idea promoted to a goal.");
+    track("idea_promoted", { to: "goal" });
   }
 
   async function handlePromoteTask(idea: Idea) {
@@ -87,6 +96,7 @@ export function IdeasView() {
       prev.map((i) => (i.id === idea.id ? res.idea : i)),
     );
     setToast("Idea promoted to a task in Inbox.");
+    track("idea_promoted", { to: "task" });
   }
 
   if (loading) {

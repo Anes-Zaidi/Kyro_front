@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { createBrainDump, getBrainDumps } from "@/lib/api/brain-dumps";
 import type { BrainDumpItem } from "@/lib/api/types";
@@ -24,6 +24,7 @@ export function OnboardingUnloadDemo({
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const committedRef = useRef("");
 
   const pollUntilDone = useCallback(async (dumpId: string) => {
     const started = Date.now();
@@ -84,7 +85,17 @@ export function OnboardingUnloadDemo({
           disabled={loading}
           onTranscript={(transcript, isFinal) => {
             if (isFinal) {
-              setText((prev) => (prev ? `${prev} ${transcript}` : transcript));
+              const trimmed = transcript.trim();
+              committedRef.current = committedRef.current
+                ? `${committedRef.current} ${trimmed}`
+                : trimmed;
+              setText(committedRef.current);
+            } else {
+              setText(
+                committedRef.current
+                  ? `${committedRef.current} ${transcript}`
+                  : transcript,
+              );
             }
           }}
         />

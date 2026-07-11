@@ -1,7 +1,7 @@
 import { apiFetch } from "./client";
 import type { FollowUpPrompt, TodayChatResponse } from "./types";
 
-export type { FollowUpPrompt, FollowUpOption } from "./types";
+export type { FollowUpPrompt, FollowUpOption, ChatPart } from "./types";
 
 export type TodayChatMessage = {
   role: "user" | "assistant";
@@ -15,6 +15,8 @@ export type TodayChatRequest = {
     optionId: string;
     payload?: Record<string, unknown>;
   };
+  /** Force classify (unload) vs plan/companion path. Defaults to "auto". */
+  intentHint?: "unload" | "plan" | "auto";
 };
 
 export function getTodayOpening() {

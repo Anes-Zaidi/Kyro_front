@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
+  Calendar,
   CheckSquare,
   Lightbulb,
   MessageSquarePlus,
@@ -15,6 +16,12 @@ import {
 } from "lucide-react";
 import { getProfile } from "@/lib/api/profile";
 import { launchPlanLabel } from "@/lib/launch-config";
+import {
+  identify,
+  setPersonProps,
+  track,
+  trackScreen,
+} from "@/lib/analytics";
 import { FeatureRequestDialog } from "@/components/app/feature-request-dialog";
 import { ReviewDialog } from "@/components/app/review-dialog";
 import { TourProvider } from "@/components/app/tour-provider";
@@ -35,6 +42,7 @@ import { KyroMark } from "@/components/kyro-logo";
 
 const NAV = [
   { href: "/today", label: "Home", icon: Sun },
+  { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/ideas", label: "Ideas", icon: Lightbulb },
   { href: "/tasks", label: "Tasks", icon: CheckSquare },
   { href: "/goals", label: "Goals", icon: Target },
@@ -65,9 +73,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         if (name) setDisplayName(name);
         const tier = res.profile.subscription_tier ?? "free";
         setPlanLabel(launchPlanLabel(tier === "pro" ? "pro" : "free"));
+        identify(res.profile.id, {
+          subscription_tier: tier,
+          planning_mode: res.profile.planning_mode ?? "weekly",
+        });
+        setPersonProps({
+          subscription_tier: tier,
+          planning_mode: res.profile.planning_mode ?? "weekly",
+          onboarding_complete: true,
+        });
       })
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    const screen =
+      NAV.find(
+        (item) =>
+          pathname === item.href || pathname.startsWith(`${item.href}/`),
+      )?.label.toLowerCase() ?? pathname;
+    trackScreen(screen === "home" ? "today" : screen);
+  }, [pathname]);
 
   useEffect(() => {
     if (!toast) return;
@@ -106,7 +132,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           tooltip={item.label}
                           className="h-10 gap-3 text-[14.5px] font-medium text-[var(--ink-soft)] hover:bg-[rgba(30,32,25,0.05)] hover:text-[var(--ink)] data-[active=true]:bg-[var(--surface)] data-[active=true]:text-[var(--ink)] data-[active=true]:shadow-[var(--shadow-sm)]"
                         >
-                          <Link href={item.href}>
+                          <Link
+                            href={item.href}
+                            onClick={() =>
+                              track("app_nav_clicked", {
+                                target: item.label.toLowerCase(),
+                              })
+                            }
+                          >
                             <Icon />
                             <span>{item.label}</span>
                           </Link>

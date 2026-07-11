@@ -1,8 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { KyroLogo } from "@/components/kyro-logo";
 import { Reveal } from "@/components/landing/reveal";
 import { LAUNCH_FREE_PERIOD } from "@/lib/launch-config";
+import { track } from "@/lib/analytics";
 
 export function CtaFooter() {
   const year = new Date().getFullYear();
@@ -46,6 +49,7 @@ export function CtaFooter() {
             <Link
               href="/signup"
               className="group inline-flex items-center gap-2 rounded-[var(--radius-button)] bg-text-primary px-7 py-3.5 text-sm font-medium text-white transition-all hover:opacity-90 hover:shadow-[var(--shadow-md)]"
+              onClick={() => track("landing_cta_clicked", { location: "footer" })}
             >
               Start the conversation
               <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />

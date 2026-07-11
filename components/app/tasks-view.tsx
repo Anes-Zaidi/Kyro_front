@@ -11,6 +11,7 @@ import { RemindersList } from "@/components/app/reminders-list";
 import { TaskEditSheet } from "@/components/app/task-edit-sheet";
 import { ReminderEditSheet } from "@/components/app/reminder-edit-sheet";
 import { cn } from "@/lib/utils";
+import { track } from "@/lib/analytics";
 
 type TasksTab = "board" | "reminders";
 
@@ -64,6 +65,9 @@ export function TasksView() {
       ]);
       setGoalTasks(tasksRes.goalTasks ?? []);
       setReminders(tasksRes.reminders ?? []);
+      if ((tasksRes.goalTasks?.length ?? 0) + (tasksRes.reminders?.length ?? 0) === 0) {
+        track("ui_empty_state", { surface: "tasks" });
+      }
       if (tasksRes.inbox?.milestone_id) {
         setInbox(tasksRes.inbox);
       } else {
@@ -76,6 +80,7 @@ export function TasksView() {
       setReminders([]);
       setGoals([]);
       setInbox({ goal_id: "", milestone_id: "" });
+      track("api_error", { route_bucket: "tasks" });
     } finally {
       setLoading(false);
     }
@@ -84,6 +89,10 @@ export function TasksView() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  useEffect(() => {
+    track("tasks_opened");
+  }, []);
 
   useEffect(() => {
     if (

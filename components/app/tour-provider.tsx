@@ -31,6 +31,7 @@ import {
   writeTourState,
 } from "@/lib/tours/storage";
 import { seedTourWorkspace } from "@/lib/api/tours";
+import { track } from "@/lib/analytics";
 
 type TourContextValue = {
   startTour: (pageId: TourPageId, opts?: { force?: boolean }) => void;
@@ -78,6 +79,10 @@ export function TourProvider({
   useEffect(() => {
     activeRef.current = active;
   }, [active]);
+
+  useEffect(() => {
+    if (active && pageId) track("tour_started", { page: pageId, step: 1 });
+  }, [active, pageId]);
 
   const beginTour = useCallback((delay = TOUR_START_DELAY_MS) => {
     const timer = window.setTimeout(() => {

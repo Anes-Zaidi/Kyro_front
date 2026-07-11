@@ -1,4 +1,4 @@
-import { resolvePostAuthDestination } from "@/lib/auth/post-auth";
+import { resolvePostAuthRedirect } from "@/lib/auth/post-auth";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
@@ -12,11 +12,8 @@ export async function GET(request: Request) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error) {
-      if (next && next.startsWith("/") && !next.startsWith("//")) {
-        return NextResponse.redirect(`${origin}${next}`);
-      }
-
-      const destination = await resolvePostAuthDestination(
+      const destination = await resolvePostAuthRedirect(
+        next,
         data.session?.access_token,
       );
       return NextResponse.redirect(`${origin}${destination}`);

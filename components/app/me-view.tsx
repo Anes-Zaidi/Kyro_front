@@ -15,6 +15,7 @@ import type {
   PlanningStyle,
   Profile,
 } from "@/lib/api/types";
+import { track } from "@/lib/analytics";
 
 const RHYTHM = [30, 78, 92, 70, 42, 28, 18, 15];
 const PEAK_THRESHOLD = 60;
@@ -75,6 +76,10 @@ export function MeView() {
       })
       .catch(() => setProfile(null))
       .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    track("me_opened");
   }, []);
 
   async function patch(update: Partial<Profile>) {

@@ -33,6 +33,7 @@ import { updateProfile } from "@/lib/api/profile";
 import { createGoal } from "@/lib/api/goals";
 import { TIMEZONES, browserTimezone } from "@/lib/timezones";
 import type { BrainDumpItem, PlanningStyle } from "@/lib/api/types";
+import { track } from "@/lib/analytics";
 
 const PLANNING_STYLES: {
   id: PlanningStyle;
@@ -78,6 +79,7 @@ export function OnboardingFlow() {
   });
 
   useEffect(() => {
+    track("onboarding_started");
     try {
       setAnswers((a) => ({
         ...a,
@@ -110,6 +112,10 @@ export function OnboardingFlow() {
     });
   }, []);
 
+  useEffect(() => {
+    track("onboarding_step_viewed", { step: step + 1 });
+  }, [step]);
+
   const canAdvance = useMemo(() => {
     switch (step) {
       case 1:
@@ -129,7 +135,10 @@ export function OnboardingFlow() {
 
   function next() {
     setError(null);
-    if (step < TOTAL_STEPS - 1) setStep((s) => s + 1);
+    if (step < TOTAL_STEPS - 1) {
+      track("onboarding_step_completed", { step: step + 1 });
+      setStep((s) => s + 1);
+    }
   }
 
   function back() {
@@ -161,7 +170,8 @@ export function OnboardingFlow() {
 
       clearOnboardingPrefill();
       markAppTourStarted();
-      router.push("/today?welcome=1&tab=brain-dump");
+      track("onboarding_completed", { created_goal: Boolean(answers.goalTitle.trim()) });
+      router.push("/today?welcome=1&tab=chat");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong. Try again.",

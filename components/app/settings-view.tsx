@@ -18,6 +18,7 @@ import { GoogleCalendarCard } from "./google-calendar-card";
 import { NotificationSettings } from "./notification-settings";
 import { SettingsToursSection } from "./settings-tours-section";
 import { TIMEZONES, browserTimezone } from "@/lib/timezones";
+import { resetAnalytics, track } from "@/lib/analytics";
 
 const COMING_SOON: { provider: IntegrationStatus["provider"]; label: string }[] = [
   { provider: "notion", label: "Notion" },
@@ -47,7 +48,7 @@ function profileDraftFrom(p: Profile | null): ProfileDraft {
     first_name: p?.first_name ?? "",
     last_name: p?.last_name ?? "",
     timezone: p?.timezone ?? browserTimezone(),
-    planning_mode: p?.planning_mode ?? "daily",
+    planning_mode: p?.planning_mode ?? "weekly",
     weekly_plan_day: p?.weekly_plan_day ?? 0,
   };
 }
@@ -79,6 +80,7 @@ export function SettingsView() {
   );
 
   useEffect(() => {
+    track("settings_opened", { section: "general" });
     getProfile()
       .then((res) => {
         setProfile(res.profile);
@@ -103,6 +105,7 @@ export function SettingsView() {
   useEffect(() => {
     if (params.get("connected") === "google_calendar") {
       setBanner("Google Calendar connected.");
+      track("calendar_connected");
     } else if (params.get("checkout") === "success") {
       setBanner("Subscription updated. It may take a moment to reflect here.");
       void getBillingStatus()
@@ -123,6 +126,7 @@ export function SettingsView() {
         .catch(() => undefined);
     } else if (params.get("error")) {
       setBanner("Something went wrong connecting your account. Please retry.");
+      track("calendar_connect_failed");
     }
   }, [params]);
 
@@ -161,12 +165,26 @@ export function SettingsView() {
         timezone: draft.timezone || null,
         planning_mode: draft.planning_mode,
         weekly_plan_day:
-          draft.planning_mode === "weekly" ? draft.weekly_plan_day : null,
+          draft.planning_mode === "weekly" || draft.planning_mode === "biweekly"
+            ? draft.weekly_plan_day
+            : null,
       });
       setProfile(res.profile);
       const next = profileDraftFrom(res.profile);
       setSavedDraft(next);
       setDraft(next);
+      const changedFields = savedDraft
+        ? (Object.keys(draft) as (keyof ProfileDraft)[]).filter(
+            (field) => draft[field] !== savedDraft[field],
+          )
+        : [];
+      track("settings_saved", { fields_changed: changedFields.join(",") || "none" });
+      if (savedDraft && savedDraft.planning_mode !== draft.planning_mode) {
+        track("settings_planning_mode_changed", {
+          from: savedDraft.planning_mode,
+          to: draft.planning_mode,
+        });
+      }
       setSaveState("saved");
       if (res.planningStarted) {
         setBanner("Planning your schedule… This may take a moment.");
@@ -187,11 +205,18 @@ export function SettingsView() {
   async function signOut() {
     if (isDirty && !window.confirm("You have unsaved changes. Sign out anyway?")) return;
     await createClient().auth.signOut();
+    resetAnalytics();
     window.location.href = "/";
   }
 
   const comingSoonMap = new Map(integrations.map((i) => [i.provider, i]));
   const isPro = profile?.subscription_tier === "pro";
+
+  useEffect(() => {
+    if (!loading && !isPro && !LAUNCH_FREE_PERIOD) {
+      track("paywall_seen", { feature: "pro_settings" });
+    }
+  }, [isPro, loading]);
 
   return (
     <div className="page-scroll">
@@ -333,7 +358,8 @@ export function SettingsView() {
           <div className="settings-block-head">
             <div className="settings-block-title">Planning</div>
             <div className="settings-block-caption">
-              Kyro plans the night before (1 hour before bedtime). Weekly planning is Pro-only.
+              Kyro plans the night before (1 hour before bedtime). Weekly is the
+              default — switch to daily or biweekly anytime.
             </div>
           </div>
           {loading || !draft ? (
@@ -344,7 +370,7 @@ export function SettingsView() {
                 <div className="field-label">Mode</div>
                 <select
                   className="settings-input"
-                  value={draft.planning_mode ?? "daily"}
+                  value={draft.planning_mode ?? "weekly"}
                   onChange={(e) =>
                     setDraft((d) =>
                       d ? { ...d, planning_mode: e.target.value as PlanningMode } : d,
@@ -352,14 +378,20 @@ export function SettingsView() {
                   }
                 >
                   <option value="daily">Daily — plan tomorrow each night</option>
-                  <option value="weekly" disabled={!isPro}>
-                    Weekly — plan 7 days on chosen night{!isPro ? " (Pro)" : ""}
+                  <option value="weekly">Weekly — plan 7 days on chosen night</option>
+                  <option value="biweekly">
+                    Biweekly — plan 14 days every other chosen night
                   </option>
                 </select>
               </div>
-              {draft.planning_mode === "weekly" && isPro && (
+              {(draft.planning_mode === "weekly" ||
+                draft.planning_mode === "biweekly") && (
                 <div className="field-row">
-                  <div className="field-label">Weekly planning day</div>
+                  <div className="field-label">
+                    {draft.planning_mode === "biweekly"
+                      ? "Biweekly planning day"
+                      : "Weekly planning day"}
+                  </div>
                   <select
                     className="settings-input"
                     value={draft.weekly_plan_day ?? 0}
@@ -374,15 +406,6 @@ export function SettingsView() {
                     ))}
                   </select>
                 </div>
-              )}
-              {!isPro && !LAUNCH_FREE_PERIOD && (
-                <p className="settings-block-caption" style={{ marginTop: 8 }}>
-                  <Link href="/pricing?upgrade=1">
-                    Upgrade to Pro Early Access
-                  </Link>{" "}
-                  from {formatPrice(PLANS.pro.monthlyPrice)}/mo for weekly planning
-                  and 500 AI credits.
-                </p>
               )}
             </>
           )}

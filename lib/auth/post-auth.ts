@@ -1,3 +1,5 @@
+import { isAppPath } from "@/lib/auth/routes";
+
 const BACKEND_URL =
   process.env.NEXT_PUBLIC_BACKEND_API_URL ??
   process.env.BACKEND_API_URL ??
@@ -34,17 +36,37 @@ export async function resolvePostAuthDestination(
 ): Promise<string> {
   if (!accessToken) return "/onboarding";
   const profileExists = await hasProfile(accessToken);
-  return profileExists ? "/today?tab=brain-dump" : "/onboarding";
+  return profileExists ? "/today?tab=chat" : "/onboarding";
+}
+
+function nextPathname(nextParam: string): string {
+  const q = nextParam.indexOf("?");
+  return q === -1 ? nextParam : nextParam.slice(0, q);
+}
+
+/** Honor `next` only for app routes when the user already has a profile. */
+export async function resolvePostAuthRedirect(
+  nextParam: string | null | undefined,
+  accessToken: string | undefined,
+): Promise<string> {
+  if (
+    nextParam &&
+    nextParam.startsWith("/") &&
+    !nextParam.startsWith("//") &&
+    isAppPath(nextPathname(nextParam)) &&
+    accessToken &&
+    (await hasProfile(accessToken))
+  ) {
+    return nextParam;
+  }
+
+  return resolvePostAuthDestination(accessToken);
 }
 
 /** Client-side post-login redirect (password sign-in). */
 export async function resolveClientPostAuthDestination(
   nextParam: string | null,
 ): Promise<string> {
-  if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")) {
-    return nextParam;
-  }
-
   const { createClient } = await import("@/lib/supabase/client");
   const supabase = createClient();
   const {
@@ -52,5 +74,5 @@ export async function resolveClientPostAuthDestination(
   } = await supabase.auth.getSession();
   const token = session?.access_token;
   if (!token) return "/login";
-  return resolvePostAuthDestination(token);
+  return resolvePostAuthRedirect(nextParam, token);
 }

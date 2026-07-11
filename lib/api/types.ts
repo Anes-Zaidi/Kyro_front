@@ -1,5 +1,5 @@
 export type PlanningStyle = "structured" | "balanced" | "flexible";
-export type PlanningMode = "daily" | "weekly";
+export type PlanningMode = "daily" | "weekly" | "biweekly";
 
 export type SubscriptionTier = "free" | "pro";
 export type SubscriptionStatus =
@@ -327,13 +327,32 @@ export type FollowUpPrompt = {
   expiresAfterTurns?: number;
 };
 
+/**
+ * Whitelisted UI blocks the Today assistant may emit into the chat thread.
+ * Mirror of `Backend/src/lib/chat-parts.ts`. Never free-form HTML.
+ */
+export type ChatPart =
+  | { type: "text"; content: string }
+  | { type: "follow_up"; prompt: FollowUpPrompt }
+  | { type: "brain_dump_items"; brainDumpId: string; itemIds: string[] }
+  | { type: "schedule_summary"; blockCount: number; summary?: string }
+  | {
+      type: "status";
+      kind: "sorting" | "planning" | "done" | "error";
+      message: string;
+    };
+
 export type TodayChatResponse = {
   reply: string;
+  parts?: ChatPart[];
   planning?: unknown;
   planningError?: string;
   scheduleCount?: number;
   followUp?: FollowUpPrompt | null;
   planChanged?: boolean;
+  brainDumpId?: string;
+  intentResolved?: "unload" | "companion" | "plan";
+  intentVia?: "hint" | "heuristic" | "llm" | "fallback";
 };
 
 export type TodayResponse = {

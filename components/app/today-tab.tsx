@@ -5,6 +5,7 @@ import { TodayChat } from "@/components/app/today-chat";
 import { TodayContext } from "@/components/app/today-context";
 import { getToday } from "@/lib/api/today";
 import type { TodayResponse } from "@/lib/api/types";
+import { track } from "@/lib/analytics";
 
 export function TodayTab() {
   const [data, setData] = useState<TodayResponse | null>(null);
@@ -27,6 +28,13 @@ export function TodayTab() {
   useEffect(() => {
     let active = true;
     loadToday()
+      .then((res) => {
+        if (!active) return;
+        track("today_opened", {
+          has_schedule: (res.schedule?.length ?? 0) > 0,
+          has_priorities: (res.priorities?.length ?? 0) > 0,
+        });
+      })
       .catch(() => {
         /* error state set in loadToday */
       })

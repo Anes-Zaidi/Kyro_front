@@ -6,6 +6,7 @@ import { useState } from "react";
 import { resolveClientPostAuthDestination } from "@/lib/auth/post-auth";
 import { createClient } from "@/lib/supabase/client";
 import { KyroLogo } from "@/components/kyro-logo";
+import { track } from "@/lib/analytics";
 
 type AuthMode = "login" | "signup";
 
@@ -59,6 +60,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     setLoading(true);
     setError(null);
     setMessage(null);
+    track(isLogin ? "login_started" : "signup_started", { method: "google" });
 
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -78,6 +80,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     setLoading(true);
     setError(null);
     setMessage(null);
+    if (!isLogin) track("signup_started", { method: "password" });
 
     if (isLogin) {
       const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -91,6 +94,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         return;
       }
 
+      track("login_completed", { method: "password" });
       const destination = await resolveClientPostAuthDestination(nextParam);
       window.location.href = destination;
     } else {
@@ -114,6 +118,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
 
       setMessage("Check your email to confirm your account.");
       setLoading(false);
+      track("signup_completed", { method: "password" });
     }
   }
 

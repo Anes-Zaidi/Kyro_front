@@ -1,3 +1,7 @@
+/** Full day: midnight (0 AM) through 11 PM, 24 one-hour slots. */
+export const DAY_START_HOUR = 0;
+export const HOURS_SHOWN = 24;
+
 export type LayoutInput = {
   id: string;
   startMs: number;

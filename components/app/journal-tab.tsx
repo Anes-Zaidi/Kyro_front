@@ -6,6 +6,7 @@ import Link from "next/link";
 import { getRecentJournal, getTodayJournal, saveTodayJournal } from "@/lib/api/journal";
 import { formatApiErrorMessage } from "@/lib/api/errors";
 import type { JournalEntry } from "@/lib/api/types";
+import { charBucket, track } from "@/lib/analytics";
 
 const MOODS = ["calm", "focused", "drained", "hopeful", "scattered"];
 
@@ -83,6 +84,14 @@ export function JournalTab() {
     ]).finally(() => setLoadingJournal(false));
   }, []);
 
+  useEffect(() => {
+    track("journal_opened");
+  }, []);
+
+  useEffect(() => {
+    if (prompt) track("journal_reflection_shown");
+  }, [prompt]);
+
   // Debounced autosave — only for today's page.
   useEffect(() => {
     if (firstLoad.current) {
@@ -97,6 +106,7 @@ export function JournalTab() {
       try {
         await saveTodayJournal(content, mood);
         setSaveState("saved");
+        track("journal_saved", { char_bucket: charBucket(content) });
       } catch {
         setSaveState("idle");
       }

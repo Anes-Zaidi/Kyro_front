@@ -6,6 +6,7 @@ import { Menu } from "lucide-react";
 import { KyroLogo } from "@/components/kyro-logo";
 import { LAUNCH_FREE_PERIOD } from "@/lib/launch-config";
 import { createClient } from "@/lib/supabase/client";
+import { resetAnalytics, track } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -59,6 +60,7 @@ export function Header() {
 
   async function signOut() {
     await createClient().auth.signOut();
+    resetAnalytics();
     window.location.href = "/";
   }
 
@@ -150,6 +152,7 @@ export function Header() {
               <Link
                 href="/signup"
                 className="rounded-[var(--radius-button)] bg-text-primary px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                onClick={() => track("landing_cta_clicked", { location: "header" })}
               >
                 Get started
               </Link>

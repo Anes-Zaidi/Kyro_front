@@ -20,6 +20,7 @@ import {
 import type { Goal, GoalTask } from "@/lib/api/types";
 import { TasksBoardColumn } from "@/components/app/tasks-board-column";
 import { TaskCardOverlay } from "@/components/app/task-card";
+import { track } from "@/lib/analytics";
 
 type TasksBoardProps = {
   goals: Goal[];
@@ -93,6 +94,9 @@ export function TasksBoard({
       title,
     });
     onGoalTasksChange((prev) => [res.task as GoalTask, ...prev]);
+    track("task_created", {
+      to_col: milestoneId === inbox.milestone_id ? "inbox" : "milestone",
+    });
   }
 
   async function toggleGoalTask(task: GoalTask, e: React.MouseEvent) {
@@ -103,6 +107,7 @@ export function TasksBoard({
     );
     try {
       await updateGoalTaskStatus(task.id, next);
+      if (next === "completed") track("task_completed");
     } catch {
       void onReload();
     }
@@ -141,6 +146,12 @@ export function TasksBoard({
       onGoalTasksChange((prev) =>
         prev.map((t) => (t.id === task.id ? res.task : t)),
       );
+      track("task_moved", {
+        from_col:
+          sourceMilestoneId === inbox.milestone_id ? "inbox" : "milestone",
+        to_col:
+          targetMilestoneId === inbox.milestone_id ? "inbox" : "milestone",
+      });
     } catch {
       void onReload();
     }

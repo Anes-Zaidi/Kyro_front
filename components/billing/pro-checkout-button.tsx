@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useBillingCheckout } from "@/lib/billing/use-billing-checkout";
 import { SandboxBadge } from "@/components/billing/sandbox-badge";
 import type { BillingInterval } from "@/lib/api/billing";
+import { track } from "@/lib/analytics";
 
 type ProCheckoutButtonProps = {
   interval?: BillingInterval;
@@ -40,7 +41,11 @@ export function ProCheckoutButton({
 
   if (!loggedIn) {
     return (
-      <Link href={signupHref} className={className}>
+      <Link
+        href={signupHref}
+        className={className}
+        onClick={() => track("pricing_plan_selected", { plan: "pro", interval })}
+      >
         {children}
       </Link>
     );
@@ -53,7 +58,10 @@ export function ProCheckoutButton({
           type="button"
           className={className}
           disabled={loading}
-          onClick={() => void startCheckout(interval)}
+          onClick={() => {
+            track("pricing_plan_selected", { plan: "pro", interval });
+            void startCheckout(interval);
+          }}
         >
           {loading ? "Opening checkout…" : children}
         </button>
